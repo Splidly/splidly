@@ -16,12 +16,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@better-auth/expo": "1.7.27",
+    "@better-auth/expo": "1.7.28",
     "@hono/node-server": "2.1.11",
     "@splidly/db": "workspace:*",
     "@splidly/shared": "workspace:*",
     "@trpc/server": "11.29.7",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.28",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.20",
     "jose": "6.2.18",
