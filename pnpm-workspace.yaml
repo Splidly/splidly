@@ -56,6 +56,9 @@ minimumReleaseAgeExclude:
   - '@tanstack/react-query@5.108.3'
 
 overrides:
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
+  node-forge@<1.4.4: 1.4.4
+  terser@>=5.0.0 <5.51.3: 5.51.4
   '@xmldom/xmldom@>=0.7.0 <0.8.15': 0.8.15
   '@xmldom/xmldom@>=0.9.0 <0.9.12': 0.9.12
   brace-expansion@<1.1.21: 1.1.21
@@ -70,8 +73,8 @@ overrides:
   uuid@<11.1.1: ^11.1.1
 
 # Security backports retain Expo's supported transitive major versions.
-# glob: GHSA-3g3m-2fjr-6pw4, upstream 4682e8c9babee1b385202ede36389634e12076d7.
-# minimatch: GHSA-g3hv-75wg-m249, upstream 77a0f5c4b80bdc641c3c930a1d9edf5ad2db57f8.
+# glob: GHSA-3g3m-2fjr-6pw4 (4682e8c9) and GHSA-qxr8-q827-836c (17cb2074).
+# minimatch: GHSA-g3hv-75wg-m249 (77a0f5c4) and GHSA-c859-jr93-m5j4 (v11.0.8).
 # deepmerge: GHSA-gcqx-w48m-w2h4, define own keys without invoking prototype setters.
 # The registry audit still reports the original versions; security:check verifies the installed fixes.
 patchedDependencies:
@@ -80,3 +83,4 @@ patchedDependencies:
   minimatch@9.0.9: patches/minimatch@9.0.9.patch
   minimatch@10.2.6: patches/minimatch@10.2.6.patch
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
+  glob@13.0.7: patches/glob@13.0.7.patch
