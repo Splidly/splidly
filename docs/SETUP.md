@@ -5,11 +5,11 @@ repository-root `.env` is the single environment file for the entire workspace.
 
 ## Local development
 
-Requirements: Node 26.13.1, pnpm 12, Docker, Xcode for physical iOS builds, and the
+Requirements: Node 26.14.0, pnpm 12, Docker, Xcode for physical iOS builds, and the
 Android Studio/SDK for Android builds.
 
 ```sh
-npm install --global pnpm@12.21.0
+npm install --global pnpm@12.26.0
 pnpm install
 cp .env.example .env
 docker compose -f compose.dev.yaml up -d

@@ -1,0 +1,24 @@
+diff --git a/dist/commonjs/ignore.js b/dist/commonjs/ignore.js
+index 5f1fde0680dea3736262381efa776c7f8268a70d..98e0de2916dfa69158b750285c12dbb0addd9a1f 100644
+--- a/dist/commonjs/ignore.js
++++ b/dist/commonjs/ignore.js
+@@ -29,6 +29,7 @@ class Ignore {
+         this.absoluteChildren = [];
+         this.platform = platform;
+         this.mmopts = {
++            braceExpandMax: 10_000,
+             dot: true,
+             nobrace,
+             nocase,
+diff --git a/dist/esm/ignore.js b/dist/esm/ignore.js
+index 539c4a4fdebc4b036e5ca02060eae76572e5622d..61c3b957dd28790e3712562bdb1aa3da5ab42c1d 100644
+--- a/dist/esm/ignore.js
++++ b/dist/esm/ignore.js
+@@ -26,6 +26,7 @@ export class Ignore {
+         this.absoluteChildren = [];
+         this.platform = platform;
+         this.mmopts = {
++            braceExpandMax: 10_000,
+             dot: true,
+             nobrace,
+             nocase,
