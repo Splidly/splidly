@@ -22,7 +22,24 @@ async function probe(kind, entry) {
     }
     assert.deepEqual(merge({ a: [1] }, { a: [2], b: true }), { a: [1, 2], b: true });
   } else if (kind === "minimatch") {
-    const { Minimatch } = imported;
+    const { Minimatch, minimatch, escape, unescape } = imported;
+    for (const options of [{}, { windowsPathsNoEscape: true },
+      { magicalBraces: true }, { windowsPathsNoEscape: true, magicalBraces: true }]) {
+      for (const literal of ["!secret.txt", "#notes.md", "x{a,b}"]) {
+        if (literal.includes("{") && !options.magicalBraces) continue;
+        const escaped = escape(literal, options);
+        assert.equal(minimatch(literal, escaped, options), true);
+        assert.equal(minimatch("passwd", escaped, options), false);
+        assert.equal(unescape(escaped, options), literal);
+      }
+    }
+    const escaped = escape("x\\*") + ".{js,ts}";
+    assert.equal(minimatch("x\\*.js", escaped), true);
+    assert.equal(minimatch("x\\anything.js", escaped), false);
+    const windows = { windowsPathsNoEscape: true, magicalBraces: true };
+    const braces = escape("x{a,b}", windows) + ".{js,ts}";
+    assert.equal(minimatch("x{a,b}.js", braces, windows), true);
+    assert.equal(minimatch("xa.js", braces, windows), false);
     const pattern = Array(12).fill("**/../a/b").join("/");
     const bounded = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 });
     assert.equal(bounded.set.length, 64);
@@ -33,6 +50,9 @@ async function probe(kind, entry) {
     const ordinary = new Minimatch("**/../a/b/**/../c/d", { optimizationLevel: 2 });
     assert.equal(ordinary.match("x/a/b/y/c/d"), true);
   } else {
+    const payload = Array.from({ length: 14 }, (_, i) => `**/../x${i}/y${i}`).join("/");
+    const ignored = new imported.Ignore([payload], { platform: "linux" });
+    assert.ok(ignored.relative.length <= 10_000, "Ignore patterns exceeded the pattern expansion limit");
     const cwd = fs.mkdtempSync(join(tmpdir(), "splidly-glob-regression-"));
     const tree = (path, depth) => {
       fs.mkdirSync(path, { recursive: true });
