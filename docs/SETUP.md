@@ -5,11 +5,11 @@ repository-root `.env` is the single environment file for the entire workspace.
 
 ## Local development
 
-Requirements: Node 26.13.1, pnpm 12, Docker, Xcode for physical iOS builds, and the
+Requirements: Node 26.14.0, pnpm 12, Docker, Xcode for physical iOS builds, and the
 Android Studio/SDK for Android builds.
 
 ```sh
-npm install --global pnpm@12.21.0
+npm install --global pnpm@12.29.0
 pnpm install
 cp .env.example .env
 docker compose -f compose.dev.yaml up -d
@@ -27,7 +27,7 @@ Concurrency tests use a separate PostgreSQL database, never the development
 application database. CI starts this database automatically. To run them locally:
 
 ```sh
-docker run --rm -d --name splidly-test-db -p 127.0.0.1:5544:5432 -e POSTGRES_PASSWORD=splidly-test -e POSTGRES_DB=splidly_test postgres:17.12-alpine3.24
+docker run --rm -d --name splidly-test-db -p 127.0.0.1:5544:5432 -e POSTGRES_PASSWORD=splidly-test -e POSTGRES_DB=splidly_test postgres:17.12-alpine3.25
 TEST_DATABASE_URL=postgresql://postgres:splidly-test@127.0.0.1:5544/splidly_test pnpm test:integration
 docker stop splidly-test-db
 ```

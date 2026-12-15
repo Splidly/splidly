@@ -111,7 +111,7 @@ services:
     networks: [backend]
 
   postgres:
-    image: postgres:17.12-alpine3.24
+    image: postgres:17.12-alpine3.25
     restart: unless-stopped
     stop_grace_period: 60s
     pids_limit: 200
@@ -136,7 +136,7 @@ services:
     networks: [backend]
 
   frankfurter:
-    image: lineofflight/frankfurter:2.6.1
+    image: lineofflight/frankfurter:2.7.0
     restart: unless-stopped
     init: true
     read_only: true
@@ -157,7 +157,7 @@ services:
     networks: [backend, egress]
 
   frankfurter-data-init:
-    image: lineofflight/frankfurter:2.6.1
+    image: lineofflight/frankfurter:2.7.0
     user: root
     command: ["sh", "-c", "chown -R frankfurter:frankfurter /data"]
     restart: "no"
