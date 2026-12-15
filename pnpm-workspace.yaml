@@ -57,7 +57,7 @@ minimumReleaseAgeExclude:
 
 overrides:
   cross-spawn@>=7.0.0 <7.1.0: 7.1.2
-  node-forge@<1.4.4: 1.4.4
+  node-forge@<1.4.5: 1.4.5
   terser@>=5.0.0 <5.51.3: 5.51.4
   '@xmldom/xmldom@>=0.7.0 <0.8.15': 0.8.15
   '@xmldom/xmldom@>=0.9.0 <0.9.12': 0.9.12
