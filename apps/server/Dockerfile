@@ -1,5 +1,5 @@
 FROM node:26.15.1-alpine3.25 AS build
-RUN npm install --global pnpm@12.29.0
+RUN npm install --global pnpm@12.30.1
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
