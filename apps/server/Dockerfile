@@ -1,4 +1,4 @@
-FROM node:26.15.0-alpine3.25 AS build
+FROM node:26.15.1-alpine3.25 AS build
 RUN npm install --global pnpm@12.30.1
 WORKDIR /app
 
@@ -23,7 +23,7 @@ FROM build AS production-dependencies
 WORKDIR /app
 RUN pnpm --filter @splidly/server deploy --prod --legacy /prod/server
 
-FROM node:26.15.0-alpine3.25 AS runtime
+FROM node:26.15.1-alpine3.25 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=production-dependencies --chown=node:node /prod/server ./apps/server
