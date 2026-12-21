@@ -9,7 +9,7 @@ Requirements: Node 26.15.0, pnpm 12, Docker, Xcode for physical iOS builds, and 
 Android Studio/SDK for Android builds.
 
 ```sh
-npm install --global pnpm@12.29.0
+npm install --global pnpm@12.30.1
 pnpm install
 cp .env.example .env
 docker compose -f compose.dev.yaml up -d
