@@ -57,7 +57,7 @@ minimumReleaseAgeExclude:
 
 overrides:
   cross-spawn@>=7.0.0 <7.1.0: 7.1.2
-  node-forge@<1.4.5: 1.4.5
+  node-forge@<1.5.0: 1.5.0
   terser@>=5.0.0 <5.51.3: 5.51.4
   '@xmldom/xmldom@>=0.7.0 <0.8.15': 0.8.15
   '@xmldom/xmldom@>=0.9.0 <0.9.12': 0.9.12
@@ -75,6 +75,7 @@ overrides:
 # Security backports retain Expo's supported transitive major versions.
 # glob: GHSA-3g3m-2fjr-6pw4 (4682e8c9) and GHSA-qxr8-q827-836c (17cb2074).
 # minimatch: GHSA-g3hv-75wg-m249 (77a0f5c4) and GHSA-c859-jr93-m5j4 (v11.0.8).
+# parse5: GHSA-wp8c-jm64-5g84, reject low-low surrogate pairs.
 # deepmerge: GHSA-gcqx-w48m-w2h4, define own keys without invoking prototype setters.
 # The registry audit still reports the original versions; security:check verifies the installed fixes.
 patchedDependencies:
@@ -84,3 +85,4 @@ patchedDependencies:
   minimatch@10.2.6: patches/minimatch@10.2.6.patch
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   glob@13.0.7: patches/glob@13.0.7.patch
+  parse5@7.3.0: patches/parse5@7.3.0.patch
