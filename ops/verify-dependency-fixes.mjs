@@ -9,10 +9,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // Exercise the actual installed CJS/ESM artifacts, not just patch text or versions.
 // Upstream regressions: node-glob 4682e8c, minimatch 77a0f5c.
 async function probe(kind, entry) {
-  const imported = entry.includes("/esm/")
+  const imported = entry.includes("/esm/") || (kind === "parse5" && !entry.includes("/cjs/"))
     ? await import(pathToFileURL(entry).href)
     : createRequire(import.meta.url)(entry);
-  if (kind === "deepmerge") {
+  if (kind === "parse5") {
+    for (const input of ["\uDC00\uDC00", "\uDFFF\uDFFF", "\uD800\uDC00", "\uD83D\uDE00", "plain text"]) {
+      assert.equal(imported.serialize(imported.parseFragment(input)), input);
+      assert.doesNotThrow(() => imported.parse(input));
+    }
+  } else if (kind === "deepmerge") {
     const merge = imported.default ?? imported;
     const poison = JSON.parse('{"__proto__":{"poisoned":true},"normal":{"value":1}}');
     for (const result of [merge(Object.create(null), poison), merge(poison, {})]) {
@@ -92,7 +97,7 @@ if (process.argv[2] === "--probe") {
   await probe(process.argv[3], process.argv[4]);
 } else {
   const root = fileURLToPath(new URL("../", import.meta.url));
-  const targets = new Set(["glob@10.5.0", "glob@13.0.7", "minimatch@9.0.9", "minimatch@10.2.6", "deepmerge@4.3.1"]);
+  const targets = new Set(["glob@10.5.0", "glob@13.0.7", "minimatch@9.0.9", "minimatch@10.2.6", "deepmerge@4.3.1", "parse5@7.3.0"]);
   const pending = ["package.json", "apps/mobile/package.json", "apps/server/package.json", "packages/db/package.json", "packages/shared/package.json"]
     .map(path => resolve(root, path));
   const visited = new Set();
@@ -115,7 +120,9 @@ if (process.argv[2] === "--probe") {
       found.add(key);
       const entries = manifest.name === "deepmerge"
         ? ["dist/cjs.js", "dist/umd.js"]
-        : ["commonjs", "esm"].map(format => `dist/${format}/index.js`);
+        : manifest.name === "parse5"
+          ? ["dist/cjs/index.js", "dist/index.js"]
+          : ["commonjs", "esm"].map(format => `dist/${format}/index.js`);
       for (const entry of entries) {
         const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--probe", manifest.name, join(dirname(path), entry)],
           { encoding: "utf8", timeout: 10_000 });
