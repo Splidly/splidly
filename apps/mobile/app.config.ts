@@ -16,7 +16,7 @@ const config: ExpoConfig = {
   name: "Splidly",
   slug: "splidly",
   scheme: "splidly",
-  version: "1.0.2",
+  version: "1.0.3",
   orientation: "default",
   userInterfaceStyle: "automatic",
   experiments: { typedRoutes: true },
