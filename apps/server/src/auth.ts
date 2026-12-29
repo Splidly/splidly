@@ -12,7 +12,7 @@ import {
   revokeAppleToken,
   type AppleTokenType,
 } from "./apple-token-revocation";
-import { ensureDemoData } from "./demo-data";
+import { createExampleGroup, ensureDemoData } from "./demo-data";
 import type { Env } from "./env";
 import type { Logger } from "./logger";
 import { decryptOAuthToken } from "./oauth-token-crypto";
@@ -130,6 +130,8 @@ export async function createAuth(
         create: {
           after: async (user) => {
             if (env.NODE_ENV !== "development" || user.email !== demoEmail) {
+              await createExampleGroup(db, user.id);
+              logger.info("auth.example-group.created", { userId: user.id });
               return;
             }
             await db

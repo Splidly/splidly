@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   expensePayments,
   expenses,
@@ -62,16 +63,18 @@ type DemoExpense = {
   }[];
 };
 
-export function demoWorkspaceFixture(demoUserId: string): {
-  members: typeof demoMembers;
+type WorkspaceFixture = {
+  members: readonly { id: string; name: string; email: string }[];
   friendships: {
-    id: (typeof demoFriendshipIds)[number];
+    id: string;
     userLowId: string;
     userHighId: string;
     createdVia: "group";
   }[];
   expenses: DemoExpense[];
-} {
+};
+
+export function demoWorkspaceFixture(demoUserId: string): WorkspaceFixture {
   const alexId = demoMembers[0].id;
   const samId = demoMembers[1].id;
   const beaId = demoMembers[2].id;
@@ -339,12 +342,76 @@ function occurredAt(daysAgo: number, now: Date): Date {
   return date;
 }
 
+export function exampleWorkspaceFixture(userId: string): WorkspaceFixture {
+  const fixture = demoWorkspaceFixture(userId);
+  const memberIds = new Map(
+    fixture.members.map((member) => [member.id, randomUUID()]),
+  );
+  const mapUserId = (id: string) => memberIds.get(id) ?? id;
+  return {
+    members: fixture.members.map((member) => {
+      const id = mapUserId(member.id);
+      return { ...member, id, email: `${id}@example.splidly.invalid` };
+    }),
+    friendships: fixture.friendships.map((friendship) => {
+      const [userLowId, userHighId] = [
+        mapUserId(friendship.userLowId),
+        mapUserId(friendship.userHighId),
+      ].sort();
+      return {
+        ...friendship,
+        id: randomUUID(),
+        userLowId: userLowId!,
+        userHighId: userHighId!,
+      };
+    }),
+    expenses: fixture.expenses.map((expense) => ({
+      ...expense,
+      id: randomUUID(),
+      clientMutationId: randomUUID(),
+      payerId: mapUserId(expense.payerId),
+      shares: expense.shares.map((share) => ({
+        ...share,
+        userId: mapUserId(share.userId),
+      })),
+      transfers: expense.transfers.map((transfer) => ({
+        ...transfer,
+        id: randomUUID(),
+        debtorId: mapUserId(transfer.debtorId),
+        creditorId: mapUserId(transfer.creditorId),
+      })),
+    })),
+  };
+}
+
+export async function createExampleGroup(
+  db: Database,
+  userId: string,
+  now = new Date(),
+): Promise<void> {
+  await insertWorkspace(
+    db, userId, exampleWorkspaceFixture(userId), randomUUID(), now, false,
+  );
+}
+
 export async function ensureDemoData(
   db: Database,
   demoUserId: string,
   now = new Date(),
 ): Promise<void> {
-  const fixture = demoWorkspaceFixture(demoUserId);
+  await insertWorkspace(
+    db, demoUserId, demoWorkspaceFixture(demoUserId), demoGroupId, now, true,
+  );
+}
+
+async function insertWorkspace(
+  db: Database,
+  ownerId: string,
+  fixture: WorkspaceFixture,
+  groupId: string,
+  now: Date,
+  isDemo: boolean,
+): Promise<void> {
   await db.transaction(async (tx) => {
     await tx
       .insert(users)
@@ -353,7 +420,7 @@ export async function ensureDemoData(
           id: member.id,
           name: member.name,
           email: member.email,
-          emailVerified: true,
+          emailVerified: isDemo,
         })),
       )
       .onConflictDoNothing();
@@ -361,13 +428,14 @@ export async function ensureDemoData(
       .insert(profiles)
       .values(
         [
-          { id: demoUserId, name: "Demo User" },
+          ...(isDemo ? [{ id: ownerId, name: "Demo User" }] : []),
           ...fixture.members,
         ].map((member) => ({
           userId: member.id,
           displayName: member.name,
           homeCurrency: "EUR",
           onboardedAt: now,
+          ...(!isDemo ? { notificationsEnabled: false } : {}),
         })),
       )
       .onConflictDoNothing();
@@ -378,20 +446,20 @@ export async function ensureDemoData(
     await tx
       .insert(groups)
       .values({
-        id: demoGroupId,
-        name: "Lisbon Weekend",
+        id: groupId,
+        name: isDemo ? "Lisbon Weekend" : "Lisbon Weekend (Example)",
         iconKey: "trip",
         color: "#00749A",
         currency: "EUR",
         simplifyDebts: false,
-        createdBy: demoUserId,
+        createdBy: ownerId,
       })
       .onConflictDoNothing();
     await tx
       .insert(groupMembers)
       .values(
-        [demoUserId, ...fixture.members.map((member) => member.id)].map(
-          (userId) => ({ groupId: demoGroupId, userId }),
+        [ownerId, ...fixture.members.map((member) => member.id)].map(
+          (userId) => ({ groupId, userId }),
         ),
       )
       .onConflictDoNothing();
@@ -403,8 +471,8 @@ export async function ensureDemoData(
         .values({
           id: expense.id,
           contextType: "group",
-          groupId: demoGroupId,
-          createdBy: demoUserId,
+          groupId,
+          createdBy: ownerId,
           payerId: expense.payerId,
           description: expense.description,
           iconKey: expense.iconKey,
@@ -442,7 +510,7 @@ export async function ensureDemoData(
             sourceType: "expense",
             sourceId: expense.id,
             contextType: "group",
-            contextId: demoGroupId,
+            contextId: groupId,
             debtorId: transfer.debtorId,
             creditorId: transfer.creditorId,
             canonicalCurrency: "EUR",
@@ -470,9 +538,9 @@ export async function ensureDemoData(
           recordId: expense.id,
           version: 1,
           action: "create",
-          actorId: demoUserId,
+          actorId: ownerId,
           snapshot: {
-            context: { type: "group", groupId: demoGroupId },
+            context: { type: "group", groupId },
             description: expense.description,
             iconKey: expense.iconKey,
             iconManuallySet: true,
