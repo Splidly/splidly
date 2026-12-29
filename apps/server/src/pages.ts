@@ -9,32 +9,114 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
+const siteStyles = `
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-rounded, "SF Pro Rounded", "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17171c;
+        background: #f7f7f2;
+        font-synthesis: none;
+        --ink: #17171c;
+        --muted: #65656f;
+        --soft: #f0f0ea;
+        --line: rgba(23, 23, 28, .1);
+        --purple: #5856d6;
+        --purple-dark: #4644b9;
+        --mint: #dff4e9;
+        --positive: #16845b;
+        --coral: #f2aa92;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body { margin: 0; min-width: 320px; background: #f7f7f2; overflow-x: hidden; }
+      a { color: inherit; }
+      a:focus-visible { outline: 3px solid rgba(88, 86, 214, .38); outline-offset: 4px; }
+      .shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+      .nav { height: 88px; display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 20; }
+      .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; font-size: 21px; font-weight: 780; letter-spacing: -.04em; }
+      .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 11px; background: var(--purple); color: white; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 7px 18px rgba(88,86,214,.22); font-size: 20px; font-weight: 800; letter-spacing: -.08em; }
+      .nav-links { display: flex; align-items: center; gap: 30px; font-size: 14px; font-weight: 650; }
+      .nav-links a { text-decoration: none; color: #515159; }
+      .nav-links .nav-cta { padding: 11px 17px; border-radius: 999px; background: var(--ink); color: white; transition: transform .2s ease, background .2s ease; }
+      .nav-links .nav-cta:hover { transform: translateY(-2px); background: var(--purple); }
+      footer { padding: 31px 0 42px; border-top: 1px solid var(--line); }
+      .footer-inner { display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: center; justify-content: space-between; color: #75757e; font-size: 12px; }
+      .footer-links { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+      .footer-links a { text-decoration: none; }
+      @media (max-width: 760px) {
+        .nav-links > a:not(.nav-cta) { display: none; }
+      }
+      @media (max-width: 600px) {
+        .shell { width: calc(100% - 32px); }
+        .nav { height: 68px; }
+        .brand { gap: 9px; font-size: 19px; }
+        .brand-mark { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; }
+        .nav-links { gap: 0; }
+        .nav-links .nav-cta { padding: 10px 14px; font-size: 13px; }
+        .footer-inner { flex-direction: column; align-items: flex-start; gap: 18px; }
+        .footer-links { flex-wrap: wrap; gap: 12px 20px; text-align: left; }
+      }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+`;
+
+function siteHeader(env?: Env): string {
+  const home = env ? "" : "/";
+  return `<header class="shell nav">
+      <a class="brand" href="/" aria-label="Splidly home"><span class="brand-mark" aria-hidden="true">S</span>splidly</a>
+      <nav class="nav-links" aria-label="Main navigation"><a href="${home}#open-source">Open source</a><a href="${home}#how-it-works">How it works</a><a href="${home}#inside">Inside the app</a><a class="nav-cta" href="${env ? escapeHtml(env.IOS_STORE_URL) : "/#download"}">Get Splidly</a></nav>
+    </header>`;
+}
+
+function siteFooter(env?: Env): string {
+  return `<footer><div class="shell footer-inner"><span>© 2026 Splidly</span><nav class="footer-links" aria-label="Footer navigation"><a href="https://github.com/Splidly/splidly" target="_blank" rel="noreferrer">GitHub</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/legal">Legal notice</a><a href="/report">Report abuse</a><a href="/account/delete">Delete account</a><a href="${env ? `mailto:${escapeHtml(env.LEGAL_EMAIL ?? "info@splidly.site")}` : "/legal"}">Contact</a></nav></div></footer>`;
+}
+
 function documentLayout(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f7f2" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>${escapeHtml(title)}</title>
     <style>
-      :root { font-family: ui-rounded, system-ui, sans-serif; color: #17211b; background: #f4f7f4; }
-      body { box-sizing: border-box; margin: 0; min-height: 100vh; padding: 1rem; display: grid; place-items: center; }
-      main { box-sizing: border-box; width: min(92vw, 38rem); padding: 2rem; border-radius: 1.5rem; background: white; box-shadow: 0 16px 50px #14251b18; }
-      h1 { margin: 0 0 .65rem; font-size: 2rem; }
-      h2 { margin: 1.7rem 0 .55rem; font-size: 1.2rem; }
-      p, li { color: #526158; line-height: 1.55; }
-      ul { padding-left: 1.3rem; }
-      a { color: #246b45; }
-      .button { display: block; box-sizing: border-box; padding: .9rem 1rem; margin-top: .75rem; border: 0; border-radius: .8rem; text-align: center; text-decoration: none; font: inherit; font-weight: 700; background: #246b45; color: white; cursor: pointer; width: 100%; }
-      .secondary { background: #e7efe9; color: #1c5537; }
+      ${siteStyles}
+      body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+      .document { flex: 1; padding-top: 56px; padding-bottom: 96px; }
+      .document-card { max-width: 800px; margin: 0 auto; padding: clamp(24px, 5vw, 56px); border: 1px solid var(--line); border-radius: 28px; background: rgba(255,255,255,.58); overflow-wrap: anywhere; }
+      h1 { margin: 0 0 24px; font-size: clamp(36px, 5vw, 56px); line-height: 1.04; letter-spacing: -.055em; font-weight: 790; }
+      h2 { margin: 36px 0 12px; font-size: 23px; line-height: 1.2; letter-spacing: -.035em; }
+      p, li { color: var(--muted); font-size: 16px; line-height: 1.7; }
+      p { margin: 0 0 20px; }
+      ul { margin: 0 0 24px; padding-left: 24px; }
+      li + li { margin-top: 12px; }
+      strong { color: var(--ink); font-weight: 700; }
+      .document-card a:not(.button) { color: var(--purple-dark); text-underline-offset: 3px; }
+      .document-card > :last-child { margin-bottom: 0; }
+      small { font-size: 13px; line-height: 1.6; }
+      .button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 48px; width: 100%; padding: 14px 22px; margin-top: 12px; border: 1px solid transparent; border-radius: 999px; text-align: center; text-decoration: none; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.4; background: var(--purple); color: white; cursor: pointer; }
+      .button:hover { background: var(--purple-dark); }
+      .secondary { background: var(--soft); color: var(--ink); border-color: var(--line); }
+      .secondary:hover { background: #e5e4f7; }
       .danger { background: #a92d2d; }
-      small { color: #6c766f; }
-      @media (prefers-color-scheme: dark) { :root { color: #eef7f1; background: #101713; } main { background: #17221b; } p, li, small { color: #b8c7bd; } a { color: #8dd5aa; } .secondary { background: #263d2f; color: #dcf3e4; } }
+      .danger:hover { background: #8e2525; }
+      .button + p { margin-top: 24px; }
+      label { display: block; margin: 24px 0 8px; font-size: 14px; font-weight: 650; }
+      input:not([type="hidden"]) { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 13px; background: white; color: var(--ink); font: inherit; }
+      button:focus-visible, input:focus-visible { outline: 3px solid rgba(88,86,214,.38); outline-offset: 4px; }
+      @media (max-width: 600px) {
+        .document { padding-top: 28px; padding-bottom: 56px; }
+        .document-card { border-radius: 22px; }
+        h2 { font-size: 21px; }
+      }
     </style>
   </head>
-  <body><main>${body}</main></body>
+  <body>
+    ${siteHeader()}
+    <main class="shell document"><article class="document-card">${body}</article></main>
+    ${siteFooter()}
+  </body>
 </html>`;
 }
 
@@ -99,35 +181,7 @@ export function landingPage(env: Env): string {
     <meta name="twitter:image" content="https://splidly.site/og.png" />
     <title>Splidly - Shared expenses, made simple</title>
     <style>
-      :root {
-        color-scheme: light;
-        font-family: Inter, ui-rounded, "SF Pro Rounded", "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: #17171c;
-        background: #f7f7f2;
-        font-synthesis: none;
-        --ink: #17171c;
-        --muted: #65656f;
-        --soft: #f0f0ea;
-        --line: rgba(23, 23, 28, .1);
-        --purple: #5856d6;
-        --purple-dark: #4644b9;
-        --mint: #dff4e9;
-        --positive: #16845b;
-        --coral: #f2aa92;
-      }
-      * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
-      body { margin: 0; min-width: 320px; background: #f7f7f2; overflow-x: hidden; }
-      a { color: inherit; }
-      a:focus-visible { outline: 3px solid rgba(88, 86, 214, .38); outline-offset: 4px; }
-      .shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
-      .nav { height: 88px; display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 20; }
-      .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; font-size: 21px; font-weight: 780; letter-spacing: -.04em; }
-      .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 11px; background: var(--purple); color: white; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 7px 18px rgba(88,86,214,.22); font-size: 20px; font-weight: 800; letter-spacing: -.08em; }
-      .nav-links { display: flex; align-items: center; gap: 30px; font-size: 14px; font-weight: 650; }
-      .nav-links a { text-decoration: none; color: #515159; }
-      .nav-links .nav-cta { padding: 11px 17px; border-radius: 999px; background: var(--ink); color: white; transition: transform .2s ease, background .2s ease; }
-      .nav-links .nav-cta:hover { transform: translateY(-2px); background: var(--purple); }
+      ${siteStyles}
       .hero { min-height: 760px; display: grid; grid-template-columns: .92fr 1.08fr; gap: clamp(42px, 7vw, 96px); align-items: center; padding: 54px 0 95px; }
       .eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 24px; padding: 7px 11px 7px 8px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.62); color: #52525b; font-size: 13px; font-weight: 700; }
       .eyebrow-dot { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--mint); color: var(--positive); font-size: 12px; }
@@ -192,10 +246,6 @@ export function landingPage(env: Env): string {
       .cta h2 { position: relative; margin: 0 auto 17px; max-width: 780px; font-size: clamp(42px, 6vw, 72px); line-height: .98; letter-spacing: -.06em; }
       .cta p { position: relative; margin: 0 auto 30px; color: #5d5d66; font-size: 17px; }
       .cta .store-links { position: relative; justify-content: center; }
-      footer { padding: 31px 0 42px; border-top: 1px solid var(--line); }
-      .footer-inner { display: flex; align-items: center; justify-content: space-between; color: #75757e; font-size: 12px; }
-      .footer-links { display: flex; gap: 22px; }
-      .footer-links a { text-decoration: none; }
       @media (max-width: 900px) {
         .hero { grid-template-columns: 1fr; padding-top: 36px; text-align: center; }
         .hero-copy { position: relative; z-index: 10; }
@@ -212,13 +262,6 @@ export function landingPage(env: Env): string {
         .repo-button { justify-self: start; }
       }
       @media (max-width: 600px) {
-        .shell { width: calc(100% - 32px); }
-        .nav { height: 68px; }
-        .brand { gap: 9px; font-size: 19px; }
-        .brand-mark { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; }
-        .nav-links { gap: 0; }
-        .nav-links > a:not(.nav-cta) { display: none; }
-        .nav-links .nav-cta { padding: 10px 14px; font-size: 13px; }
         .hero { gap: 28px; min-height: auto; padding: 38px 0 64px; text-align: left; }
         .eyebrow { margin-bottom: 20px; }
         h1 { font-size: clamp(46px, 13.4vw, 58px); line-height: .97; letter-spacing: -.062em; }
@@ -261,8 +304,6 @@ export function landingPage(env: Env): string {
         .cta h2 { font-size: 44px; }
         .cta .store-links { flex-direction: column; gap: 0; }
         .cta .google-play-badge { margin-top: -9px; margin-bottom: -9px; }
-        .footer-inner { flex-direction: column; align-items: flex-start; gap: 18px; }
-        .footer-links { flex-wrap: wrap; gap: 12px 20px; text-align: left; }
       }
       @media (max-width: 370px) {
         .shell { width: calc(100% - 28px); }
@@ -276,14 +317,10 @@ export function landingPage(env: Env): string {
         .showcase-device { width: 174px; }
         .showcase-statistics-device { width: 145px; }
       }
-      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
     </style>
   </head>
   <body>
-    <header class="shell nav">
-      <a class="brand" href="/" aria-label="Splidly home"><span class="brand-mark" aria-hidden="true">S</span>splidly</a>
-      <nav class="nav-links" aria-label="Main navigation"><a href="#open-source">Open source</a><a href="#how-it-works">How it works</a><a href="#inside">Inside the app</a><a class="nav-cta" href="${escapeHtml(env.IOS_STORE_URL)}">Get Splidly</a></nav>
-    </header>
+    ${siteHeader(env)}
     <main>
       <section class="shell hero">
         <div class="hero-copy">
@@ -323,9 +360,9 @@ export function landingPage(env: Env): string {
           </div>
         </div>
       </section>
-      <section class="shell cta"><div class="cta-inner"><h2>Ready to make it easy?</h2><p>Start your first group in a minute.</p>${stores}</div></section>
+      <section class="shell cta" id="download"><div class="cta-inner"><h2>Ready to make it easy?</h2><p>Start your first group in a minute.</p>${stores}</div></section>
     </main>
-    <footer><div class="shell footer-inner"><span>© 2026 Splidly</span><div class="footer-links"><a href="https://github.com/Splidly/splidly" target="_blank" rel="noreferrer">GitHub</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/legal">Legal notice</a><a href="/report">Report abuse</a><a href="/account/delete">Delete account</a><a href="mailto:${escapeHtml(env.LEGAL_EMAIL ?? "info@splidly.site")}">Contact</a></div></div></footer>
+    ${siteFooter(env)}
   </body>
 </html>`;
 }
@@ -367,8 +404,7 @@ export function legalPage(env: Env): string {
      ${registry}
      ${vat}
      <h2>Service information</h2>
-     <p>Splidly is a record-keeping service for shared expenses. It does not provide payment services, transfer money, or give financial advice.</p>
-     <p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy notice</a> · <a href="/report">Report abuse</a></p>`,
+     <p>Splidly is a record-keeping service for shared expenses. It does not provide payment services, transfer money, or give financial advice.</p>`,
   );
 }
 
@@ -408,8 +444,7 @@ export function termsPage(env: Env): string {
 
      <h2>Contact and applicable law</h2>
      ${operatorDetails(env)}
-     <p>Questions about these terms can be sent to <a href="mailto:${contact}">${contact}</a>. German law applies to the extent permitted by mandatory rules. If you are a consumer, mandatory protections and legally available courts at your place of residence remain unaffected.</p>
-     <p><a href="/">Home</a> · <a href="/privacy">Privacy notice</a> · <a href="/legal">Legal notice</a> · <a href="/report">Report abuse</a></p>`,
+     <p>Questions about these terms can be sent to <a href="mailto:${contact}">${contact}</a>. German law applies to the extent permitted by mandatory rules. If you are a consumer, mandatory protections and legally available courts at your place of residence remain unaffected.</p>`,
   );
 }
 
@@ -437,8 +472,7 @@ export function reportPage(
      </ul>
      <p>Do not send passwords, authentication tokens, full payment-card details, or unrelated sensitive information. Reports are reviewed as promptly as reasonably possible. Content may be restricted or removed and accounts may be suspended while a report is investigated.</p>
      <a class="button" href="mailto:${email}?subject=${subject}&amp;body=${body}">Email a report</a>
-     <p><small>Reporting address: <a href="mailto:${email}">${email}</a><br />Context: ${escapeHtml(type)} - ${escapeHtml(id)}</small></p>
-     <p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy notice</a></p>`,
+     <p><small>Reporting address: <a href="mailto:${email}">${email}</a><br />Context: ${escapeHtml(type)} - ${escapeHtml(id)}</small></p>`,
   );
 }
 
@@ -513,8 +547,7 @@ export function privacyPage(env: Env): string {
      <p>Splidly uses HTTPS in transit, protected device storage for session credentials, and access controls for servers and databases. When backups are enabled, they are encrypted and access-controlled. No internet service can guarantee absolute security.</p>
 
      <h2>Changes</h2>
-     <p>This notice may be updated when Splidly's features or providers change. Material changes will be reflected here with a new effective date.</p>
-     <p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/legal">Legal notice</a> · <a href="/report">Report abuse</a> · <a href="/account/delete">Delete account</a></p>`,
+     <p>This notice may be updated when Splidly's features or providers change. Material changes will be reflected here with a new effective date.</p>`,
   );
 }
 
