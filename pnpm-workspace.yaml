@@ -79,6 +79,7 @@ overrides:
 # deepmerge: GHSA-gcqx-w48m-w2h4, define own keys without invoking prototype setters.
 # The registry audit still reports the original versions; security:check verifies the installed fixes.
 patchedDependencies:
+  '@expo/ui@58.0.29': patches/@expo__ui@58.0.29.patch
   react-native-screens@4.30.1: patches/react-native-screens@4.30.1.patch
   glob@10.5.0: patches/glob@10.5.0.patch
   minimatch@9.0.9: patches/minimatch@9.0.9.patch
