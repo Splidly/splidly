@@ -11,6 +11,35 @@ private struct ActivityRowButtonStyle: ButtonStyle {
   }
 }
 
+private final class ActivityListCell: UICollectionViewListCell {
+  private var accessoryMinimumHeight: CGFloat?
+
+  func setAccessoryMinimumHeight(_ height: CGFloat?) {
+    guard accessoryMinimumHeight != height else { return }
+    accessoryMinimumHeight = height
+    contentView.invalidateIntrinsicContentSize()
+    setNeedsLayout()
+  }
+
+  override func preferredLayoutAttributesFitting(
+    _ layoutAttributes: UICollectionViewLayoutAttributes
+  ) -> UICollectionViewLayoutAttributes {
+    let fitted = super.preferredLayoutAttributesFitting(layoutAttributes)
+    if let accessoryMinimumHeight {
+      // UIListContentConfiguration sizes from its own content and can ignore
+      // a contentView height constraint. The accessory must grow the complete
+      // cell size returned to the collection layout instead.
+      fitted.size.height = max(fitted.size.height, ceil(accessoryMinimumHeight))
+    }
+    return fitted
+  }
+
+  override func prepareForReuse() {
+    super.prepareForReuse()
+    setAccessoryMinimumHeight(nil)
+  }
+}
+
 @MainActor
 final class ActivityListController: UICollectionViewController {
   private let plain: Bool
@@ -168,8 +197,9 @@ final class ActivityListController: UICollectionViewController {
     collectionView.allowsSelection = true
     collectionView.selfSizingInvalidation = .enabledIncludingConstraints
 
-    let cells = UICollectionView.CellRegistration<UICollectionViewListCell, String> {
+    let cells = UICollectionView.CellRegistration<ActivityListCell, String> {
       [weak self] cell, indexPath, key in
+      cell.setAccessoryMinimumHeight(nil)
       guard let row = self?.rows[key] else { return }
       // The member outline has exactly two levels. Do not ask the data source
       // to materialize a section snapshot while it is configuring an apply.
@@ -212,7 +242,8 @@ final class ActivityListController: UICollectionViewController {
       cell.accessories = []
       cell.accessibilityIdentifier = nil
       if let settings = row.settings {
-        self?.configureSettingsCell(cell, settings: settings, key: key)      } else if let hosted = row.hostedContent, let self {
+        self?.configureSettingsCell(cell, settings: settings, key: key)
+      } else if let hosted = row.hostedContent, let self {
         cell.contentConfiguration = self.hostedConfiguration(hosted)
       } else {
         cell.contentConfiguration = UIHostingConfiguration {
@@ -547,7 +578,7 @@ final class ActivityListController: UICollectionViewController {
           for indexPath in collectionView.indexPathsForVisibleItems {
             guard let key = dataSource.itemIdentifier(for: indexPath), changedKeys.contains(key),
               let row = rows[key], let settings = row.settings,
-              let cell = collectionView.cellForItem(at: indexPath) as? UICollectionViewListCell else { continue }
+              let cell = collectionView.cellForItem(at: indexPath) as? ActivityListCell else { continue }
             // Refresh the content configuration without mutating the collection
             // view. Insertions and deletions belong to its diffable snapshots.
             cell.contentView.isUserInteractionEnabled = !(row.selectable || settings.disclosure)
@@ -638,8 +669,9 @@ final class ActivityListController: UICollectionViewController {
   }
 
   private func configureSettingsCell(
-    _ cell: UICollectionViewListCell, settings: ActivitySettingsRowRecord, key: String
+    _ cell: ActivityListCell, settings: ActivitySettingsRowRecord, key: String
   ) {
+    cell.setAccessoryMinimumHeight(nil)
     let usesSubtitle = settings.identity || (settings.subtitle != nil && settings.value == nil)
     var configuration = usesSubtitle
       ? UIListContentConfiguration.subtitleCell() : UIListContentConfiguration.valueCell()
@@ -726,6 +758,12 @@ final class ActivityListController: UICollectionViewController {
     }
     if !settings.balances.isEmpty {
       let balance = balanceView(settings.balances)
+      // Custom accessories reserve width but do not grow the list content.
+      // Include every balance line in self-sizing, with the same vertical
+      // margins as the name and avatar. This is a minimum, not a fixed row size.
+      cell.setAccessoryMinimumHeight(
+        balance.bounds.height + configuration.directionalLayoutMargins.top
+          + configuration.directionalLayoutMargins.bottom)
       cell.accessories.insert(.customView(configuration: .init(
         customView: balance, placement: .trailing(),
         reservedLayoutWidth: .custom(balance.bounds.width), maintainsFixedSize: true)), at: 0)
@@ -825,7 +863,7 @@ final class ActivityListController: UICollectionViewController {
         for indexPath in collectionView.indexPathsForVisibleItems {
           guard let key = dataSource.itemIdentifier(for: indexPath),
             let settings = rows[key]?.settings, settings.imageUri == uri,
-            let cell = collectionView.cellForItem(at: indexPath) as? UICollectionViewListCell,
+            let cell = collectionView.cellForItem(at: indexPath) as? ActivityListCell,
             cell.accessibilityIdentifier == key else { continue }
           configureSettingsCell(cell, settings: settings, key: key)
         }
