@@ -34,7 +34,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeActivityList } from "./native-activity-list";
 import type { ActivityListSection } from "./native-activity-list.types";
-import { avatarColorsFor } from "../lib/avatar-colors";
+import { avatarAppearance } from "../lib/avatar-colors";
 import { useConnectivity } from "../lib/connectivity";
 import {
   formatConvertedMoney,
@@ -729,16 +729,7 @@ export function Avatar({
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
   useEffect(() => setFailedImageUrl(undefined), [imageUrl]);
   const colorScheme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = avatarColorsFor(
-    `${variant}:${colorKey ?? name.trim().toLowerCase()}`,
-    colorScheme,
-  );
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
+  const { colors, initials } = avatarAppearance(name, variant, colorKey, colorScheme);
   const borderRadius =
     variant === "person" ? size / 2 : Math.round(size * 0.28);
   const showImage = Boolean(imageUrl && imageUrl !== failedImageUrl);
@@ -777,7 +768,7 @@ export function Avatar({
             letterSpacing: -0.3,
           }}
         >
-          {initials || "?"}
+          {initials}
         </Text>
       )}
     </View>

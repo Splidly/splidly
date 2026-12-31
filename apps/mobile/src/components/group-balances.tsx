@@ -23,6 +23,7 @@ export type GroupBalanceMember = {
   displayName: string;
   avatarUrl: string | null;
   isViewer: boolean;
+  isPlaceholder?: boolean;
   owes: Money;
   lent: Money;
   relationships: GroupBalanceRelationship[];
@@ -94,10 +95,11 @@ export function GroupBalanceMemberRow({
       }}
     >
       <ListRow
-        accessibilityLabel={`${title}. ${memberBalanceStatusText(member)}`}
+        accessibilityLabel={`${title}. ${member.isPlaceholder ? "Placeholder. " : ""}${memberBalanceStatusText(member)}`}
         accessibilityHint={expanded ? "Collapses balance details" : "Expands balance details"}
         accessibilityState={{ expanded }}
         title={title}
+        {...(member.isPlaceholder ? { subtitle: "Placeholder" } : {})}
         leading={
           <Avatar
             name={member.displayName}

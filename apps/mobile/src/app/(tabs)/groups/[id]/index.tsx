@@ -41,21 +41,71 @@ export default function GroupDetailScreen() {
   const deletion = useDeleteActivityExpense();
   const settlementDeletion = useDeleteActivitySettlement();
   const detail = api.groups.detail.useQuery({ groupId: id });
-  if (detail.isPending) {
-    return (
-      <Screen>
-        <LoadingState />
-      </Screen>
-    );
+  const groupId = detail.data?.group.id ?? id;
+  const groupName = detail.data?.group.name ?? "Group";
+
+  function openActivity(destination: Href) {
+    if (acceptActivityNavigation()) router.push(destination);
   }
-  if (detail.error || !detail.data) {
-    return (
-      <Screen>
-        <ErrorState
-          message={detail.error?.message}
-          onRetry={() => void detail.refetch()}
+
+  function openAction(destination: Href) {
+    if (process.env.EXPO_OS === "android") openActivity(destination);
+    else router.push(destination);
+  }
+
+  const header = (
+    <>
+      <Stack.Screen
+        options={{
+          title: process.env.EXPO_OS === "ios" ? "" : "Group",
+          ...(process.env.EXPO_OS !== "ios" && {
+            headerRight: () => (
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <HeaderButton
+                  label={`${groupName} statistics`}
+                  glyph="▥"
+                  onPress={() =>
+                    openAction(`/groups/${groupId}/statistics` as Href)
+                  }
+                />
+                <HeaderButton
+                  label={`${groupName} settings`}
+                  glyph="⚙"
+                  onPress={() => openAction(`/groups/${groupId}/settings`)}
+                />
+              </View>
+            ),
+          }),
+        }}
+      />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={toolbarIcons.statistics}
+          accessibilityLabel={`${groupName} statistics`}
+          onPress={() => openAction(`/groups/${groupId}/statistics` as Href)}
         />
-      </Screen>
+        <Stack.Toolbar.Button
+          icon={toolbarIcons.settings}
+          accessibilityLabel={`${groupName} settings`}
+          onPress={() => openAction(`/groups/${groupId}/settings`)}
+        />
+      </Stack.Toolbar>
+    </>
+  );
+
+  if (detail.isPending || detail.error || !detail.data) {
+    return (
+      <>
+        <Screen>
+          {detail.isPending ? <LoadingState /> : (
+            <ErrorState
+              message={detail.error?.message}
+              onRetry={() => void detail.refetch()}
+            />
+          )}
+        </Screen>
+        {header}
+      </>
     );
   }
   const { group, members, memberBalances, expenses, settlements } = detail.data;
@@ -88,13 +138,6 @@ export default function GroupDetailScreen() {
     const minor = BigInt(member.balance.minor);
     return total + (minor < 0n ? -minor : minor);
   }, 0n);
-  function openActivity(destination: Href) {
-    if (acceptActivityNavigation()) router.push(destination);
-  }
-  function openAction(destination: Href) {
-    if (process.env.EXPO_OS === "android") openActivity(destination);
-    else router.push(destination);
-  }
   function renderActivityItem(item: (typeof activity)[number]) {
     if (item.type === "settlement") {
       return (
@@ -141,14 +184,14 @@ export default function GroupDetailScreen() {
             deletionDisabled: deletion.isPending,
           }
         : {
-            onDelete: () => settlementDeletion.confirmDelete(item.record),
+            ...(!item.record.internalAfterMerge ? { onDelete: () => settlementDeletion.confirmDelete(item.record) } : {}),
             deleteLabel: "Delete payment",
             deletionDisabled: settlementDeletion.isPending,
             ...(process.env.EXPO_OS === "ios" && {
               preview: settlementPreview(item.record, group.name),
               onPress: () => openActivity({ pathname: "/settlement/[id]", params: { id: item.record.id } }),
               onPreviewOpen: () => openActivity({ pathname: "/settlement/[id]", params: { id: item.record.id } }),
-              previewActions: settlementPreviewActions(item.record,
+              previewActions: item.record.internalAfterMerge ? [] : settlementPreviewActions(item.record,
                 { type: "group", groupId: group.id }, group.currency as CurrencyCode, openActivity,
                 () => settlementDeletion.confirmDelete(item.record), settlementDeletion.isPending),
             }),
@@ -239,41 +282,7 @@ export default function GroupDetailScreen() {
         />
         {process.env.EXPO_OS !== "ios" ? emptyActivity : null}
       </Screen>
-      <Stack.Screen
-        options={{
-          title: process.env.EXPO_OS === "ios" ? "" : "Group",
-          ...(process.env.EXPO_OS !== "ios" && {
-            headerRight: () => (
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <HeaderButton
-                  label={`${group.name} statistics`}
-                  glyph="▥"
-                  onPress={() =>
-                    openAction(`/groups/${group.id}/statistics` as Href)
-                  }
-                />
-                <HeaderButton
-                  label={`${group.name} settings`}
-                  glyph="⚙"
-                  onPress={() => openAction(`/groups/${group.id}/settings`)}
-                />
-              </View>
-            ),
-          }),
-        }}
-      />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon={toolbarIcons.statistics}
-          accessibilityLabel={`${group.name} statistics`}
-          onPress={() => openAction(`/groups/${group.id}/statistics` as Href)}
-        />
-        <Stack.Toolbar.Button
-          icon={toolbarIcons.settings}
-          accessibilityLabel={`${group.name} settings`}
-          onPress={() => openAction(`/groups/${group.id}/settings`)}
-        />
-      </Stack.Toolbar>
+      {header}
     </>
   );
 }

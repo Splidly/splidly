@@ -6,7 +6,7 @@ import {
   inArray,
   ledgerEntries,
   ledgerValuations,
-  profiles,
+  participantProfiles,
 } from "@splidly/db";
 import {
   convertMinor,
@@ -119,11 +119,11 @@ export async function loadHomeCurrencies(
 
   const profilesByUser = await db
     .select({
-      homeCurrency: profiles.homeCurrency,
-      userId: profiles.userId,
+      homeCurrency: participantProfiles.homeCurrency,
+      userId: participantProfiles.userId,
     })
-    .from(profiles)
-    .where(inArray(profiles.userId, uniqueUserIds));
+    .from(participantProfiles)
+    .where(inArray(participantProfiles.userId, uniqueUserIds));
   const values = new Map<string, CurrencyCode>();
   for (const profile of profilesByUser) {
     values.set(profile.userId, profile.homeCurrency as CurrencyCode);

@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { createDatabase, eq, groupMembers, groups, expenses, profiles, users, invites, sql } from "@splidly/db";
+import { createDatabase, eq, groupMembers, groups, expenses, profiles, users, invites, sql, placeholderMerges, financialRevisions } from "@splidly/db";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { placeholderMergesRouter } from "../src/routers/placeholder-merges";
 import { groupsRouter } from "../src/routers/groups";
 import { expensesRouter } from "../src/routers/expenses";
 import { settlementsRouter } from "../src/routers/settlements";
@@ -67,6 +68,152 @@ describe.skipIf(!url)("serialized group mutations in PostgreSQL", () => {
     context: { type: "group" as const, groupId }, clientMutationId: randomUUID(),
     description: "Shared dinner", payerId: alice, amount: { currency: "EUR" as const, minor: "10000" },
     occurredAt: new Date().toISOString(), split: { mode: "equal" as const, participantIds: [alice, bob] },
+  });
+
+  it("supports group placeholders through expenses, settlement, removal, and correction", async () => {
+    const { alice, bob, groupId } = await seed();
+    const aliceGroups = groupsRouter.createCaller(context(alice));
+    const bobGroups = groupsRouter.createCaller(context(bob));
+    const expensesCaller = expensesRouter.createCaller(context(alice));
+    const settlementsCaller = settlementsRouter.createCaller(context(alice));
+
+    const createInput = { groupId, clientMutationId: randomUUID(), displayName: "  Charlie  " };
+    const placeholder = await aliceGroups.createPlaceholder(createInput);
+    await expect(aliceGroups.createPlaceholder(createInput)).resolves.toEqual(placeholder);
+    const { userId } = placeholder;
+    expect(await db.select().from(users).where(eq(users.id, userId))).toEqual([]);
+    await expect(aliceGroups.detail({ groupId })).resolves.toMatchObject({
+      members: expect.arrayContaining([expect.objectContaining({
+        userId, displayName: "Charlie", homeCurrency: "EUR", isPlaceholder: true,
+      })]),
+    });
+    await expect(bobGroups.renamePlaceholder({ groupId, userId: alice, displayName: "Wrong account" }))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    await bobGroups.renamePlaceholder({ groupId, userId, displayName: "Charles" });
+
+    const record = await expensesCaller.create(expense(groupId, userId, bob));
+    expect(record.createdBy).toBe(alice);
+    await expect(expensesCaller.detail({ expenseId: record.id })).resolves.toMatchObject({
+      payer: { displayName: "Charles" },
+      splits: expect.arrayContaining([expect.objectContaining({ userId, displayName: "Charles" })]),
+    });
+    await expect(aliceGroups.balances({ groupId })).resolves.toMatchObject({
+      members: expect.arrayContaining([expect.objectContaining({ userId, lent: { currency: "EUR", minor: "5000" } })]),
+    });
+    await expect(aliceGroups.removeMember({ groupId, userId }))
+      .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+
+    await expect(aliceGroups.statistics({ groupId })).resolves.toMatchObject({
+      members: expect.arrayContaining([expect.objectContaining({
+        userId, displayName: "Charles", paid: { currency: "EUR", minor: "10000" },
+      })]),
+    });
+
+    const payment = await settlementsCaller.create({
+      context: { type: "group", groupId }, clientMutationId: randomUUID(),
+      fromUserId: bob, toUserId: userId, amount: { currency: "EUR", minor: "5000" },
+      canonicalCurrency: "EUR", occurredAt: new Date().toISOString(),
+    });
+    await aliceGroups.removeMember({ groupId, userId });
+    const removed = await aliceGroups.detail({ groupId });
+    expect(removed.members.some((member) => member.userId === userId)).toBe(false);
+    await expect(settlementsCaller.detail({ settlementId: payment.id })).resolves.toMatchObject({
+      to: { displayName: "Charles" },
+    });
+    await expect(aliceGroups.renamePlaceholder({ groupId, userId, displayName: "Removed" }))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    await settlementsCaller.remove({ settlementId: payment.id, expectedVersion: 1 });
+    await expect(aliceGroups.balances({ groupId })).resolves.toMatchObject({
+      members: expect.arrayContaining([expect.objectContaining({ userId, lent: { currency: "EUR", minor: "5000" } })]),
+    });
+    await expensesCaller.remove({ expenseId: record.id, expectedVersion: 1 });
+    await expect(aliceGroups.delete({ groupId, expectedVersion: 1 })).resolves.toEqual({ deleted: true });
+  });
+
+  it("keeps a placeholder scoped to its group and requires a real member to remain", async () => {
+    const { alice, bob, groupId } = await seed();
+    const other = await seed();
+    const caller = groupsRouter.createCaller(context(alice));
+    const otherCaller = groupsRouter.createCaller(context(other.alice));
+    const input = { groupId, clientMutationId: randomUUID(), displayName: "Guest" };
+    await expect(otherCaller.createPlaceholder(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const { userId } = await caller.createPlaceholder(input);
+    await expect(otherCaller.renamePlaceholder({ groupId: other.groupId, userId, displayName: "Wrong group" }))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(expensesRouter.createCaller(context(other.alice)).create(expense(other.groupId, other.alice, userId)))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await caller.removeMember({ groupId, userId: bob });
+    await expect(caller.leave({ groupId })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  });
+
+  it("lets an active group member merge directly with a current preview and preserves the ledger", async () => {
+    const { alice, bob, groupId } = await seed();
+    const group = groupsRouter.createCaller(context(alice));
+    const merger = placeholderMergesRouter.createCaller(context(alice));
+    const outsider = placeholderMergesRouter.createCaller(context(randomUUID()));
+    const bookings = expensesRouter.createCaller(context(alice));
+    const payments = settlementsRouter.createCaller(context(alice));
+    const { userId: sourceId } = await group.createPlaceholder({
+      groupId, clientMutationId: randomUUID(), displayName: "Guest",
+    });
+    const payment = (fromUserId: string, minor: string) => payments.create({
+      context: { type: "group", groupId }, clientMutationId: randomUUID(), fromUserId, toUserId: sourceId,
+      amount: { currency: "EUR", minor }, canonicalCurrency: "EUR", occurredAt: new Date().toISOString(),
+    });
+    const booking = await bookings.create({
+      ...expense(groupId, sourceId, bob),
+      payments: [{ userId: sourceId, amountMinor: "6000" }, { userId: bob, amountMinor: "4000" }],
+      split: {
+        mode: "itemized", items: [
+          { id: "shared", description: "Shared", amountMinor: "6000", participantIds: [sourceId, bob] },
+          { id: "solo", description: "Solo", amountMinor: "4000", participantIds: [alice] },
+        ],
+      },
+    });
+    const internal = await payment(bob, "200");
+    const external = await payment(alice, "500");
+    await db.update(profiles).set({ homeCurrency: "USD" }).where(eq(profiles.userId, bob));
+    await db.insert(placeholderMerges).values({ groupId, sourceId, targetId: alice, proposedBy: bob });
+    expect(await merger.list({ groupId })).toEqual([]);
+    expect((await group.detail({ groupId })).hasMergeHistory).toBe(false);
+    const input = { groupId, sourceId, targetId: bob };
+    const first = await merger.preview(input);
+    expect(first).toMatchObject({ expenseCount: 1, settlementCount: 2, balance: { currency: "EUR", minor: "3500" } });
+    await expect(outsider.merge({ ...input, token: first.token })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await payment(alice, "100");
+    await expect(merger.merge({ ...input, token: first.token })).rejects.toMatchObject({ code: "CONFLICT" });
+    const latest = await merger.preview(input);
+    await expect(merger.merge({ ...input, token: latest.token })).resolves.toEqual({ merged: true });
+    await expect(merger.merge({ ...input, token: latest.token })).resolves.toEqual({ merged: true });
+    await expect(merger.merge({ ...input, targetId: alice, token: latest.token })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await merger.list({ groupId })).toMatchObject([{ sourceId, targetId: bob, mergedAt: expect.any(Date) }]);
+    const revisions = await db.select().from(financialRevisions).where(eq(financialRevisions.recordId, booking.id));
+    expect(revisions).toContainEqual(expect.objectContaining({ action: "merge_placeholder", actorId: alice }));
+    await expect(bookings.detail({ expenseId: booking.id })).resolves.toMatchObject({
+      expense: { createdBy: alice, payerId: bob, version: 2 },
+      payers: [{ userId: bob, sourceAmountMinor: 10000n }],
+      splits: expect.arrayContaining([expect.objectContaining({ userId: bob, sourceAmountMinor: 6000n })]),
+      split: { mode: "itemized", items: expect.arrayContaining([
+        expect.objectContaining({ id: "shared", participantIds: [bob], allocation: { mode: "exact", shares: [{ userId: bob, amountMinor: "6000" }] } }),
+      ]) },
+    });
+    await expect(payments.detail({ settlementId: internal.id })).resolves.toMatchObject({
+      settlement: { fromUserId: bob, toUserId: sourceId, internalAfterMerge: true, sourceAmountMinor: 200n },
+    });
+    await expect(payments.remove({ settlementId: internal.id, expectedVersion: 2 }))
+      .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    await expect(payments.detail({ settlementId: external.id })).resolves.toMatchObject({
+      settlement: { fromUserId: alice, toUserId: bob, internalAfterMerge: false },
+    });
+    const detail = await group.detail({ groupId });
+    expect(detail.hasMergeHistory).toBe(true);
+    expect(detail.members.some(member => member.userId === sourceId)).toBe(false);
+    expect(detail.balanceMembers.find(member => member.userId === bob)?.lent.minor).toBe("3400");
+    await payments.remove({ settlementId: external.id, expectedVersion: 2 });
+    const corrected = await group.detail({ groupId });
+    expect(corrected.members.some(member => member.userId === sourceId)).toBe(false);
+    expect(corrected.balanceMembers.find(member => member.userId === bob)?.lent.minor).toBe("3900");
   });
 
   it("does not allow both remaining members to leave concurrently", async () => {

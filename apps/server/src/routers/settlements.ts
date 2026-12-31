@@ -10,7 +10,7 @@ import {
   isNull,
   ledgerEntries,
   ledgerValuations,
-  profiles,
+  participantProfiles,
   rateSnapshots,
   settlements,
 } from "@splidly/db";
@@ -120,14 +120,14 @@ export const settlementsRouter = router({
       const [people, storedRates] = await Promise.all([
         ctx.db
           .select({
-            userId: profiles.userId,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            homeCurrency: profiles.homeCurrency,
+            userId: participantProfiles.userId,
+            displayName: participantProfiles.displayName,
+            avatarUrl: participantProfiles.avatarUrl,
+            homeCurrency: participantProfiles.homeCurrency,
           })
-          .from(profiles)
+          .from(participantProfiles)
           .where(
-            inArray(profiles.userId, [
+            inArray(participantProfiles.userId, [
               settlement.fromUserId,
               settlement.toUserId,
             ]),
@@ -387,6 +387,10 @@ export const settlementsRouter = router({
         });
       }
 
+      if (current.internalAfterMerge) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This payment is part of a completed merge." });
+      }
+
       let contextId: string;
       if (input.context.type === "group") {
         const group = await requireSettlementGroup({
@@ -587,6 +591,9 @@ export const settlementsRouter = router({
           current.friendshipId,
           ctx.session.user.id,
         );
+      }
+      if (current.internalAfterMerge) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This payment is part of a completed merge." });
       }
       return ctx.db.transaction(async (tx) => {
         await reverseActiveEntries(tx, "settlement", current.id);

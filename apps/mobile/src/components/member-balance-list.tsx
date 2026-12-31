@@ -25,7 +25,8 @@ function memberDetails(member: GroupBalanceMember, viewerUserId: string) {
 export function memberBalanceRow(member: GroupBalanceMember, onToggle: () => void, viewerUserId = "", expanded = false, scheme: AvatarColorScheme = "light"): ActivityListRow {
   const owes = BigInt(member.owes.minor) > 0n;
   const lent = BigInt(member.lent.minor) > 0n;
-  const title = member.isViewer ? `${member.displayName} (You)` : member.displayName;
+  const qualifier = member.isViewer ? "You" : member.isPlaceholder ? "Placeholder" : null;
+  const title = qualifier ? `${member.displayName} (${qualifier})` : member.displayName;
   const value = [
     owes ? `Owes ${formatMoney(member.owes.minor, member.owes.currency)}` : null,
     lent ? `Lent ${formatMoney(member.lent.minor, member.lent.currency)}` : null,

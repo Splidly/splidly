@@ -7,6 +7,8 @@ const mockUpdateMutate = jest.fn();
 const mockNotificationMutate = jest.fn();
 let mockSimplificationPending = false;
 let mockAppNotificationsEnabled = true;
+let mockIncludePlaceholder = false;
+let mockHasMergeHistory = false;
 const mockRemoveMutate = jest.fn();
 const mockArchiveMutate = jest.fn(async () => undefined);
 
@@ -50,6 +52,7 @@ jest.mock("expo-router", () => {
       dismissTo: jest.fn(),
     },
     Stack: { Screen, Toolbar },
+    useFocusEffect: jest.fn(),
     useLocalSearchParams: () => ({ id: "group-1" }),
   };
 });
@@ -72,6 +75,7 @@ jest.mock("../lib/trpc", () => ({
         balances: { invalidate: jest.fn() },
         list: { invalidate: jest.fn() },
         archivedCount: { invalidate: jest.fn() },
+        statistics: { invalidate: jest.fn() },
       },
     }),
     groups: {
@@ -149,8 +153,19 @@ jest.mock("../lib/trpc", () => ({
                   },
                 ],
               },
+              ...(mockIncludePlaceholder ? [{
+                userId: "placeholder:guest",
+                displayName: "Guest",
+                avatarUrl: null,
+                isViewer: false,
+                isPlaceholder: true,
+                owes: { currency: "EUR", minor: "0" },
+                lent: { currency: "EUR", minor: "0" },
+                relationships: [],
+              }] : []),
             ],
             notificationsEnabled: true,
+            hasMergeHistory: mockHasMergeHistory,
           },
           error: null,
           isPending: false,
@@ -209,6 +224,75 @@ jest.mock("../lib/trpc", () => ({
     },
   },
 }));
+
+describe("GroupSettingsScreen placeholders", () => {
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockIncludePlaceholder = true;
+  });
+  afterEach(() => {
+    mockIncludePlaceholder = false;
+    mockHasMergeHistory = false;
+  });
+
+  it.each([false, true])("shows the merge history action only after a merge (%s)", async (hasHistory) => {
+    mockHasMergeHistory = hasHistory;
+    const view = await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+        <GroupSettingsScreen />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    if (process.env.EXPO_OS === "ios") {
+      const list = view.getByTestId("native-activity-list");
+      const rows = list.props.sections.find((section: { key: string }) => section.key === "actions").rows;
+      const action = rows.find((row: { key: string }) => row.key === "merge-history");
+      if (hasHistory) {
+        expect(action.settings.title).toBe("Merge history");
+        await fireEvent(list, "rowPress", { nativeEvent: { rowKey: "merge-history" } });
+      } else {
+        expect(action).toBeUndefined();
+      }
+    } else if (hasHistory) {
+      await fireEvent.press(view.getByText("Merge history"));
+    } else {
+      expect(view.queryByText("Merge history")).toBeNull();
+    }
+    if (hasHistory) {
+      expect(mockPush).toHaveBeenCalledWith({ pathname: "/groups/[id]/placeholder-merge", params: { id: "group-1" } });
+    } else {
+      expect(mockPush).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    { title: "Add placeholder", key: "add-placeholder", params: { id: "group-1" } },
+    { title: "Guest", key: "placeholder:guest", params: { id: "group-1", userId: "placeholder:guest" } },
+  ])("opens the placeholder form from $title", async ({ title, key, params }) => {
+    const view = await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+        <GroupSettingsScreen />
+      </SafeAreaInsetsContext.Provider>,
+    );
+
+    if (process.env.EXPO_OS === "ios") {
+      const list = view.getByTestId("native-activity-list");
+      const rows = list.props.sections.find((section: { key: string }) => section.key === "members").rows;
+      expect(rows.find((row: { key: string }) => row.key === key).settings).toMatchObject({
+        title: key === "placeholder:guest" ? "Guest (Placeholder)" : title,
+        showsDisclosure: true,
+      });
+      await fireEvent(list, "rowPress", { nativeEvent: { rowKey: key } });
+      await fireEvent(list, "rowPress", { nativeEvent: { rowKey: key } });
+    } else {
+      expect(view.getByText("Placeholder")).toBeTruthy();
+      await fireEvent.press(view.getByText(title));
+      await fireEvent.press(view.getByText(title));
+    }
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/groups/[id]/placeholder", params });
+  });
+});
 
 (process.env.EXPO_OS === "android" ? describe.skip : describe)("GroupSettingsScreen", () => {
   beforeEach(() => {
@@ -318,11 +402,13 @@ jest.mock("../lib/trpc", () => ({
     const rows = nativeList.props.sections.find((section: { key: string }) => section.key === "members").rows;
     expect(rows.map((row: { key: string }) => row.key)).toEqual([
       "invite",
+      "add-placeholder",
       "user-2",
       "user-1",
       "user-3",
     ]);
     expect(rows.map((row: { canDelete: boolean }) => row.canDelete)).toEqual([
+      false,
       false,
       true,
       false,
@@ -331,19 +417,19 @@ jest.mock("../lib/trpc", () => ({
     expect(
       rows.every((row: { nativeContent: boolean }) => row.nativeContent),
     ).toBe(true);
-    expect(rows[1]).toMatchObject({
+    expect(rows[2]).toMatchObject({
       actionTitle: "Remove",
       actionIcon: "person.badge.minus",
     });
-    expect(rows[1].actionColor).toBeUndefined();
-    expect(rows[1].settings).toMatchObject({ title: "Alex", value: "Owes 5.00 €", disclosure: true, showsDisclosure: false, details: [{ title: "Owes you", value: "5.00 €", tone: "negative" }] });
-    expect(rows[1].settings.avatarFallback).toMatchObject({ initials: "A", backgroundColor: expect.any(String) });
-    expect(rows[2].settings.avatarFallback).toMatchObject({ initials: "L" });
-    expect(rows[3].settings.avatarFallback).toMatchObject({ initials: "Z" });
-    expect(rows[2].settings).toMatchObject({ title: "Lasse (You)", value: "Lent 5.00 €" });
-    expect(rows[3].settings).toMatchObject({ title: "Zoe", value: "Settled up" });
+    expect(rows[2].actionColor).toBeUndefined();
+    expect(rows[2].settings).toMatchObject({ title: "Alex", value: "Owes 5.00 €", disclosure: true, showsDisclosure: false, details: [{ title: "Owes you", value: "5.00 €", tone: "negative" }] });
+    expect(rows[2].settings.avatarFallback).toMatchObject({ initials: "A", backgroundColor: expect.any(String) });
+    expect(rows[3].settings.avatarFallback).toMatchObject({ initials: "L" });
+    expect(rows[4].settings.avatarFallback).toMatchObject({ initials: "Z" });
+    expect(rows[3].settings).toMatchObject({ title: "Lasse (You)", value: "Lent 5.00 €" });
+    expect(rows[4].settings).toMatchObject({ title: "Zoe", value: "Settled up" });
     expect(view.queryByText("No outstanding balances.")).toBeNull();
-    expect(rows[1].selectable).toBe(false);
+    expect(rows[2].selectable).toBe(false);
     expect(mockPush).not.toHaveBeenCalled();
     await fireEvent(nativeList, "deleteRequested", {
       nativeEvent: { rowKey: "user-2", requestId: "remove-alex" },

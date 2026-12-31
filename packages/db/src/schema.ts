@@ -1,12 +1,15 @@
 import type { ExpenseIconKey } from "@splidly/shared";
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   jsonb,
   numeric,
   pgTable,
+  pgView,
   primaryKey,
   text,
   timestamp,
@@ -242,6 +245,41 @@ export const groups = pgTable("expense_group", {
   ...timestamps,
 });
 
+// Account participants keep their existing IDs. Placeholders belong to exactly one group.
+export const financialParticipants = pgTable(
+  "financial_participant",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").references(() => users.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").references(() => groups.id, { onDelete: "cascade" }),
+    displayName: text("display_name"),
+  },
+  (table) => [
+    index("financial_participant_group_idx").on(table.groupId),
+    index("financial_participant_account_idx").on(table.accountId),
+    check("financial_participant_identity_check", sql`
+      (${table.accountId} is not null and ${table.id} = ${table.accountId}
+        and ${table.groupId} is null and ${table.displayName} is null)
+      or (${table.accountId} is null and ${table.groupId} is not null and ${table.displayName} is not null)
+    `),
+  ],
+);
+
+export const participantProfiles = pgView("participant_profile", {
+  userId: text("user_id").notNull(),
+  displayName: text("display_name").notNull(),
+  avatarUrl: text("avatar_url"),
+  homeCurrency: text("home_currency").notNull(),
+  isPlaceholder: boolean("is_placeholder").notNull(),
+}).as(sql`
+  select "user_id", "display_name", "avatar_url", "home_currency", false as "is_placeholder"
+  from "profile"
+  union all
+  select participant."id", participant."display_name", null::text, expense_group."currency", true
+  from "financial_participant" as participant
+  join "expense_group" as expense_group on expense_group."id" = participant."group_id"
+`);
+
 export const groupMembers = pgTable(
   "group_member",
   {
@@ -250,7 +288,7 @@ export const groupMembers = pgTable(
       .references(() => groups.id),
     userId: text("user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     joinedAt: timestamp("joined_at", { withTimezone: true })
       .notNull()
@@ -261,6 +299,23 @@ export const groupMembers = pgTable(
     primaryKey({ columns: [table.groupId, table.userId] }),
     index("group_member_user_idx").on(table.userId),
     index("group_member_active_user_idx").on(table.userId, table.removedAt),
+  ],
+);
+
+export const placeholderMerges = pgTable(
+  "placeholder_merge",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+    sourceId: text("source_id").notNull().references(() => financialParticipants.id, { onDelete: "cascade" }),
+    targetId: text("target_id").notNull().references(() => users.id),
+    proposedBy: text("proposed_by").notNull().references(() => users.id),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("placeholder_merge_source_idx").on(table.sourceId),
+    index("placeholder_merge_group_idx").on(table.groupId),
   ],
 );
 
@@ -345,7 +400,7 @@ export const expenses = pgTable(
       .references(() => users.id),
     payerId: text("payer_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     description: text("description").notNull(),
     iconKey: text("icon_key")
       .$type<ExpenseIconKey>()
@@ -391,7 +446,7 @@ export const expenseSplits = pgTable(
       .references(() => expenses.id),
     userId: text("user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     sourceAmountMinor: bigint("source_amount_minor", {
       mode: "bigint",
     }).notNull(),
@@ -410,7 +465,7 @@ export const expensePayments = pgTable(
       .references(() => expenses.id),
     userId: text("user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     sourceAmountMinor: bigint("source_amount_minor", {
       mode: "bigint",
     }).notNull(),
@@ -433,12 +488,13 @@ export const settlements = pgTable(
       .references(() => users.id),
     fromUserId: text("from_user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     toUserId: text("to_user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     notes: text("notes").notNull().default(""),
+    internalAfterMerge: boolean("internal_after_merge").notNull().default(false),
     sourceCurrency: text("source_currency").notNull(),
     sourceAmountMinor: bigint("source_amount_minor", {
       mode: "bigint",
@@ -504,10 +560,10 @@ export const ledgerEntries = pgTable(
     contextId: uuid("context_id").notNull(),
     debtorId: text("debtor_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     creditorId: text("creditor_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     canonicalCurrency: text("canonical_currency").notNull(),
     canonicalAmountMinor: bigint("canonical_amount_minor", {
       mode: "bigint",
@@ -533,7 +589,7 @@ export const ledgerValuations = pgTable(
       .references(() => ledgerEntries.id),
     userId: text("user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => financialParticipants.id),
     currency: text("currency").notNull(),
     amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
   },
@@ -578,6 +634,9 @@ export const schema = {
   notificationOutbox,
   friendships,
   groups,
+  financialParticipants,
+  participantProfiles,
+  placeholderMerges,
   groupMembers,
   groupNotificationPreferences,
   invites,

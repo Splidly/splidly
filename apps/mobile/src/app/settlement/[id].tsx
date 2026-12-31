@@ -46,7 +46,7 @@ export default function SettlementDetailScreen() {
 
   function editPayment() {
     const settlement = detail.data?.settlement;
-    if (!settlement || !profile.data || remove.isPending || !acceptEdit()) return;
+    if (!settlement || data?.settlement.internalAfterMerge || !profile.data || remove.isPending || !acceptEdit()) return;
     const friendId = settlement.fromUserId === profile.data?.userId
       ? settlement.toUserId
       : settlement.fromUserId;
@@ -131,14 +131,18 @@ export default function SettlementDetailScreen() {
             </>
           ) : null}
         </Section>
-        <Section surface="sheet">
+        {settlement.internalAfterMerge ? (
+          <Section surface="sheet">
+            <ListRow title="Included in placeholder merge" subtitle="This payment has no effect on the group balance." showsDisclosureIndicator={false} />
+          </Section>
+        ) : <Section surface="sheet">
           <ListRow
             title={remove.isPending ? "Deleting…" : "Delete payment"}
             destructive
             showsDisclosureIndicator={false}
             {...(remove.isPending ? {} : { onPress: confirmDelete })}
           />
-        </Section>
+        </Section>}
         {remove.error ? <ErrorState message={remove.error.message} /> : null}
       </>
     );
@@ -158,10 +162,10 @@ export default function SettlementDetailScreen() {
         <Stack.Toolbar.Button icon={toolbarIcons.close} accessibilityLabel="Close payment details" onPress={() => router.back()} />
       </Stack.Toolbar> : null}
       {process.env.EXPO_OS !== "android" ? <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button icon={toolbarIcons.edit} accessibilityLabel="Edit payment" disabled={!data || !profile.data || remove.isPending} onPress={editPayment} />
+        <Stack.Toolbar.Button icon={toolbarIcons.edit} accessibilityLabel="Edit payment" disabled={!data || data?.settlement.internalAfterMerge || !profile.data || remove.isPending} onPress={editPayment} />
       </Stack.Toolbar> : null}
       <AndroidFormHeader title="Payment details" closeLabel="Close payment details"
-        action={{ label: "Edit", accessibilityLabel: "Edit payment", onPress: editPayment, disabled: !data || !profile.data || remove.isPending }} />
+        action={{ label: "Edit", accessibilityLabel: "Edit payment", onPress: editPayment, disabled: !data || data?.settlement.internalAfterMerge || !profile.data || remove.isPending }} />
     </>
   );
 }

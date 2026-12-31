@@ -673,9 +673,13 @@ final class ActivityListController: UICollectionViewController {
   ) {
     cell.setAccessoryMinimumHeight(nil)
     let usesSubtitle = settings.identity || (settings.subtitle != nil && settings.value == nil)
+    let isMemberAction = key == "invite" || key == "add-placeholder"
     var configuration = usesSubtitle
       ? UIListContentConfiguration.subtitleCell() : UIListContentConfiguration.valueCell()
-    if settings.disclosure || !settings.balances.isEmpty || key.hasPrefix("member-detail:") {
+    if isMemberAction {
+      configuration.directionalLayoutMargins.top = 6
+      configuration.directionalLayoutMargins.bottom = 6
+    } else if settings.disclosure || !settings.balances.isEmpty || key.hasPrefix("member-detail:") {
       configuration.directionalLayoutMargins.top = 8
       configuration.directionalLayoutMargins.bottom = 8
     }
@@ -704,8 +708,8 @@ final class ActivityListController: UICollectionViewController {
     }
     configuration.image = settings.symbol.isEmpty ? nil : UIImage(systemName: settings.symbol)
     configuration.imageProperties.tintColor = settings.enabled ? .systemBlue : .tertiaryLabel
-    if settings.disclosure || key == "invite" {
-      configuration.imageProperties.reservedLayoutSize = CGSize(width: 36, height: 36)
+    if settings.disclosure || isMemberAction {
+      configuration.imageProperties.reservedLayoutSize = CGSize(width: 36, height: isMemberAction ? 28 : 36)
       configuration.imageToTextPadding = 16
     }
     if settings.identity || settings.avatar || settings.avatarFallback != nil {

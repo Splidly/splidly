@@ -3,15 +3,16 @@ import type { CurrencyCode } from "@splidly/shared";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Linking, Switch, View, useColorScheme } from "react-native";
-import type { GroupBalanceMember } from "../../../../components/group-balances";
+import { memberBalanceStatusText, type GroupBalanceMember } from "../../../../components/group-balances";
 import type { ActivityListRow, ActivityListSection, NativeSettingsRow } from "../../../../components/native-activity-list.types";
-import { memberBalanceRows } from "../../../../components/member-balance-list";
+import { memberBalanceRow, memberBalanceRows } from "../../../../components/member-balance-list";
 import { groupIconImage, normalizeGroupIconKey } from "../../../../components/group-icon";
 import { GroupSummaryHeader } from "../../../../components/group-summary-header";
 import {
   ActivityMemberInvite,
 } from "../../../../components/activity-group-member-row";
 import {
+  Avatar,
   ErrorState,
   ListRow,
   LoadingState,
@@ -78,6 +79,8 @@ export default function GroupSettingsScreen() {
       await Promise.all([
         detail.refetch(),
         utils.groups.balances.invalidate({ groupId: id }),
+        utils.groups.statistics.invalidate(),
+        utils.groups.list.invalidate(),
       ]);
     },
   });
@@ -152,7 +155,9 @@ export default function GroupSettingsScreen() {
     }
     return confirm({
       title: `Remove ${member.displayName}?`,
-      message: "They can rejoin later with a new invitation.",
+      message: member.isPlaceholder
+        ? "Their previous expenses and payments will stay in the group."
+        : "They can rejoin later with a new invitation.",
       label: "Remove",
       perform: () =>
         removeMember.mutateAsync({ groupId: id, userId: member.userId }),
@@ -172,11 +177,18 @@ export default function GroupSettingsScreen() {
   const notificationsFooter = me.data?.notificationsEnabled === false
     ? "Notifications are disabled for the whole app. You can enable them in Profile > Notifications."
     : "This setting only affects notifications from this group.";
-  const memberFooter = "Tap a member to see who owes whom. Swipe left to remove a settled member.";
+  const memberFooter = "Tap a member to see balances or tap a placeholder to edit it.";
   const notificationsDisabled = updateNotifications.isPending || me.data?.notificationsEnabled === false;
   const editGroup = () => {
     if (canOpenEdit()) router.push(`/groups/${group.id}/edit` as Href);
   };
+  function openPlaceholder(userId?: string) {
+    if (!canOpenEdit()) return;
+    router.push({
+      pathname: "/groups/[id]/placeholder",
+      params: { id, ...(userId ? { userId } : {}) },
+    });
+  }
   function changeSimplification(nextValue: boolean) {
     if (updateSimplification.isPending) return;
     setSimplifyDebts(nextValue);
@@ -193,6 +205,10 @@ export default function GroupSettingsScreen() {
     updateNotifications.mutate({ groupId: id, enabled });
   }
   const actions = [
+    ...(detail.data.hasMergeHistory ? [{
+      key: "merge-history", title: "Merge history", symbol: "clock",
+      onPress: () => { if (canOpenEdit()) router.push({ pathname: "/groups/[id]/placeholder-merge", params: { id } }); },
+    }] : []),
     { key: "report", title: "Report this group", subtitle: "Report content or abusive behavior", symbol: "flag",
       onPress: () => void Linking.openURL(`${APP_URL}/report?type=group&id=${encodeURIComponent(group.id)}`) },
     { key: "leave", title: "Leave group", destructive: true, disabled: leave.isPending,
@@ -222,7 +238,35 @@ export default function GroupSettingsScreen() {
           }, () => createInvite.mutate({ kind: "group", groupId: id }))
         : { key: "invite", nativeContent: true, content: <ActivityMemberInvite pending={createInvite.isPending}
             onPress={() => createInvite.mutate({ kind: "group", groupId: id })} /> },
+      process.env.EXPO_OS === "ios"
+        ? nativeSettingRow("add-placeholder", "Add placeholder", {
+            symbol: "person.crop.circle.badge.plus", showsDisclosure: true,
+          }, () => openPlaceholder())
+        : { key: "add-placeholder", content: <ListRow title="Add placeholder" onPress={() => openPlaceholder()} /> },
       ...balanceMembers.flatMap(member => {
+        if (member.isPlaceholder) {
+          const editPlaceholder = () => openPlaceholder(member.userId);
+          const row = memberBalanceRow(member, editPlaceholder, viewerUserId, false, scheme);
+          return [{
+            ...row,
+            onPress: editPlaceholder,
+            actionTitle: "Remove",
+            actionIcon: "person.badge.minus",
+            deleteLabel: `Remove ${member.displayName}`,
+            deletionDisabled: removeMember.isPending,
+            onDelete: () => requestMemberRemoval(member),
+            ...(row.settings ? {
+              settings: { ...row.settings, disclosure: false, details: [], showsDisclosure: true },
+            } : {}),
+            content: process.env.EXPO_OS === "ios" ? null : <ListRow
+              title={member.displayName}
+              subtitle="Placeholder"
+              value={memberBalanceStatusText(member)}
+              leading={<Avatar name={member.displayName} colorKey={member.userId} />}
+              onPress={editPlaceholder}
+            />,
+          }];
+        }
         const [row, ...children] = memberBalanceRows(member, () => toggleMember(member.userId), viewerUserId, expandedUserIds.has(member.userId), scheme);
         return [{ ...row!, actionTitle: "Remove", actionIcon: "person.badge.minus",
           deleteLabel: `Remove ${member.displayName}`, deletionDisabled: removeMember.isPending,

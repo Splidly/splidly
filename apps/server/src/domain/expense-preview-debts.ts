@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ledgerEntries, profiles, type Database } from "@splidly/db";
+import { and, eq, inArray, isNull, ledgerEntries, participantProfiles, type Database } from "@splidly/db";
 import { money, type CurrencyCode } from "@splidly/shared";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -6,8 +6,8 @@ import { alias } from "drizzle-orm/pg-core";
 // Use the stored allocation, excluding both reversals and reversed revisions.
 export async function loadExpensePreviewDebts(db: Database, expenseIds: string[], viewerId: string) {
   if (expenseIds.length === 0) return new Map<string, ExpensePreviewDebt[]>();
-  const debtor = alias(profiles, "preview_debtor");
-  const creditor = alias(profiles, "preview_creditor");
+  const debtor = alias(participantProfiles, "preview_debtor");
+  const creditor = alias(participantProfiles, "preview_creditor");
   const reversal = alias(ledgerEntries, "preview_reversal");
   const entries = await db.select({
     expenseId: ledgerEntries.sourceId,

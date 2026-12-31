@@ -30,6 +30,9 @@ export const groupIconKeySchema = z.enum(groupIconKeys);
 
 export type GroupIconKey = z.infer<typeof groupIconKeySchema>;
 
+export const maxPlaceholderNameLength = 80;
+export const placeholderNameSchema = z.string().trim().min(1).max(maxPlaceholderNameLength);
+
 export const groupColorPresets = [
   "#4745B8",
   "#1764B0",

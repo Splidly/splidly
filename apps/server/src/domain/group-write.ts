@@ -1,10 +1,14 @@
 import { eq, expenses, settlements, sql, type Database } from "@splidly/db";
 import { z } from "zod";
 import { protectedProcedure } from "../trpc";
+import { reopenPlaceholdersWithBalances } from "./group-placeholders";
 
 type ResolveGroup = (db: Database, raw: unknown) => Promise<string | undefined>;
 
-export function serializeGroupWrites(resolveGroup: ResolveGroup) {
+export function serializeGroupWrites(
+  resolveGroup: ResolveGroup,
+  afterWrite?: (db: Database, groupId: string) => Promise<void>,
+) {
   return protectedProcedure.use(async ({ ctx, getRawInput, next }) => {
     const groupId = await resolveGroup(ctx.db, await getRawInput());
     if (!groupId) return next();
@@ -17,6 +21,7 @@ export function serializeGroupWrites(resolveGroup: ResolveGroup) {
       const result = await next({ ctx: { ...ctx, db: tx } });
       // tRPC returns handler errors as results. Throw so PostgreSQL rolls back.
       if (!result.ok) throw result.error;
+      await afterWrite?.(tx, groupId);
       return result;
     });
   });
@@ -35,7 +40,7 @@ export const groupWriteProcedure = serializeGroupWrites(async (_db, raw) => {
 export const groupContextWriteProcedure = serializeGroupWrites(async (_db, raw) => {
   const context = contextInput.safeParse(raw);
   return context.success ? context.data.context.groupId : undefined;
-});
+}, reopenPlaceholdersWithBalances);
 
 export const expenseWriteProcedure = serializeGroupWrites(async (db, raw) => {
   const input = z.object({ expenseId: z.uuid() }).safeParse(raw);
@@ -45,7 +50,7 @@ export const expenseWriteProcedure = serializeGroupWrites(async (db, raw) => {
     return expense?.groupId ?? undefined;
   }
   return undefined;
-});
+}, reopenPlaceholdersWithBalances);
 
 export const settlementWriteProcedure = serializeGroupWrites(async (db, raw) => {
   const input = z.object({ settlementId: z.uuid() }).safeParse(raw);
@@ -55,4 +60,4 @@ export const settlementWriteProcedure = serializeGroupWrites(async (db, raw) => 
     return settlement?.groupId ?? undefined;
   }
   return undefined;
-});
+}, reopenPlaceholdersWithBalances);
