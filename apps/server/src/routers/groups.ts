@@ -7,6 +7,7 @@ import {
   expensePayments,
   expenses,
   expenseSplits,
+  financialParticipants,
   financialRevisions,
   groupMembers,
   groupNotificationPreferences,
@@ -20,7 +21,8 @@ import {
   ledgerValuations,
   lte,
   or,
-  profiles,
+  participantProfiles,
+  placeholderMerges,
   rateSnapshots,
   settlements,
   sql,
@@ -35,6 +37,7 @@ import {
   groupColorSchema,
   groupIconKeySchema,
   money,
+  placeholderNameSchema,
 } from "@splidly/shared";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -52,6 +55,7 @@ import {
   resolveGroupStatisticsIconKey,
   statisticsBucketForPeriod,
 } from "../domain/group-statistics";
+import { reopenPlaceholdersWithBalances } from "../domain/group-placeholders";
 import { groupBy, requireActiveGroupMember } from "../domain/helpers";
 import { loadGroupedLedgerAmounts } from "../domain/ledger-summary";
 import { protectedProcedure, router } from "../trpc";
@@ -74,10 +78,7 @@ async function removeGroupMember(input: {
 }) {
   const { ctx, groupId, userId } = input;
   await requireActiveGroupMember(ctx.db, groupId, ctx.session.user.id);
-  const [entries, active]: [
-    (typeof ledgerEntries.$inferSelect)[],
-    (typeof groupMembers.$inferSelect)[],
-  ] = await Promise.all([
+  const [entries, active] = await Promise.all([
     ctx.db
       .select()
       .from(ledgerEntries)
@@ -92,19 +93,35 @@ async function removeGroupMember(input: {
         ),
       ),
     ctx.db
-      .select()
+      .select({
+        userId: groupMembers.userId,
+        accountId: financialParticipants.accountId,
+      })
       .from(groupMembers)
+      .innerJoin(financialParticipants, eq(financialParticipants.id, groupMembers.userId))
       .where(
         and(eq(groupMembers.groupId, groupId), isNull(groupMembers.removedAt)),
       ),
   ]);
+  const member = active.find((candidate) => candidate.userId === userId);
+  if (!member) throw new TRPCError({ code: "NOT_FOUND" });
   if (groupBalance(entries, userId) !== 0n) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "Member balance must be zero",
     });
   }
-  if (active.length <= 1) {
+  if (!member.accountId) {
+    const [group] = await ctx.db.select({ simplifyDebts: groups.simplifyDebts }).from(groups)
+      .where(eq(groups.id, groupId));
+    if (group && !group.simplifyDebts) {
+      const ledger = await loadGroupedLedgerAmounts(ctx.db, "group", [groupId]);
+      if (repaymentPlan(ledger, false).some(transfer => transfer.fromUserId === userId || transfer.toUserId === userId)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Member balance must be zero" });
+      }
+    }
+  }
+  if (member.accountId && !active.some((candidate) => candidate.accountId && candidate.userId !== userId)) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "The final member must archive the group",
@@ -117,6 +134,14 @@ async function removeGroupMember(input: {
       and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)),
     );
   return { removed: true };
+}
+
+async function requirePlaceholderGroup(db: Database, groupId: string, actorId: string) {
+  await requireActiveGroupMember(db, groupId, actorId);
+  const [group] = await db.select({ id: groups.id }).from(groups)
+    .where(and(eq(groups.id, groupId), isNull(groups.archivedAt)));
+  if (!group) throw new TRPCError({ code: "NOT_FOUND", message: "Group not found" });
+  return group.id;
 }
 
 export const groupsRouter = router({
@@ -145,11 +170,11 @@ export const groupsRouter = router({
           .select({
             groupId: groupMembers.groupId,
             userId: groupMembers.userId,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            displayName: participantProfiles.displayName,
+            avatarUrl: participantProfiles.avatarUrl,
           })
           .from(groupMembers)
-          .innerJoin(profiles, eq(profiles.userId, groupMembers.userId))
+          .innerJoin(participantProfiles, eq(participantProfiles.userId, groupMembers.userId))
           .where(
             and(
               inArray(groupMembers.groupId, groupIds),
@@ -218,11 +243,12 @@ export const groupsRouter = router({
         ctx.db
           .select({
             userId: groupMembers.userId,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            displayName: participantProfiles.displayName,
+            avatarUrl: participantProfiles.avatarUrl,
+            isPlaceholder: participantProfiles.isPlaceholder,
           })
           .from(groupMembers)
-          .innerJoin(profiles, eq(profiles.userId, groupMembers.userId))
+          .innerJoin(participantProfiles, eq(participantProfiles.userId, groupMembers.userId))
           .where(
             and(
               eq(groupMembers.groupId, input.groupId),
@@ -233,6 +259,7 @@ export const groupsRouter = router({
       ]);
       const transfers = repaymentPlan(entries, group.simplifyDebts);
       const currency = group.currency as CurrencyCode;
+      const placeholderIds = new Set(members.filter(member => member.isPlaceholder).map(member => member.userId));
 
       return {
         group: {
@@ -246,6 +273,7 @@ export const groupsRouter = router({
           displayName: member.displayName,
           avatarUrl: member.avatarUrl,
           isViewer: member.userId === ctx.session.user.id,
+          isPlaceholder: placeholderIds.has(member.userId),
           owes: money(currency, member.owesMinor),
           lent: money(currency, member.lentMinor),
           relationships: member.relationships.map((relationship) => ({
@@ -351,12 +379,12 @@ export const groupsRouter = router({
         ctx.db
           .select({
             userId: groupMembers.userId,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            homeCurrency: profiles.homeCurrency,
+            displayName: participantProfiles.displayName,
+            avatarUrl: participantProfiles.avatarUrl,
+            homeCurrency: participantProfiles.homeCurrency,
           })
           .from(groupMembers)
-          .innerJoin(profiles, eq(profiles.userId, groupMembers.userId))
+          .innerJoin(participantProfiles, eq(participantProfiles.userId, groupMembers.userId))
           .where(eq(groupMembers.groupId, input.groupId)),
         ctx.db
           .select()
@@ -662,18 +690,19 @@ export const groupsRouter = router({
         )
         .limit(1);
 
-      const [members, activity, settlementRecords, groupEntries] =
+      const [members, activity, settlementRecords, groupEntries, completedMerges] =
         await Promise.all([
           ctx.db
             .select({
               userId: groupMembers.userId,
               joinedAt: groupMembers.joinedAt,
-              displayName: profiles.displayName,
-              avatarUrl: profiles.avatarUrl,
-              homeCurrency: profiles.homeCurrency,
+              displayName: participantProfiles.displayName,
+              avatarUrl: participantProfiles.avatarUrl,
+              homeCurrency: participantProfiles.homeCurrency,
+              isPlaceholder: participantProfiles.isPlaceholder,
             })
             .from(groupMembers)
-            .innerJoin(profiles, eq(profiles.userId, groupMembers.userId))
+            .innerJoin(participantProfiles, eq(participantProfiles.userId, groupMembers.userId))
             .where(
               and(
                 eq(groupMembers.groupId, input.groupId),
@@ -697,6 +726,7 @@ export const groupsRouter = router({
               createdAt: settlements.createdAt,
               version: settlements.version,
               notes: settlements.notes,
+              internalAfterMerge: settlements.internalAfterMerge,
               fromUserId: settlements.fromUserId,
               toUserId: settlements.toUserId,
               sourceCurrency: settlements.sourceCurrency,
@@ -711,6 +741,11 @@ export const groupsRouter = router({
             )
             .orderBy(settlements.occurredAt),
           loadGroupedLedgerAmounts(ctx.db, "group", [group.id]),
+          ctx.db
+            .select({ id: placeholderMerges.id })
+            .from(placeholderMerges)
+            .where(and(eq(placeholderMerges.groupId, group.id), isNotNull(placeholderMerges.acceptedAt)))
+            .limit(1),
         ]);
       const settlementUserIds = [
         ...new Set(
@@ -725,12 +760,12 @@ export const groupsRouter = router({
           ? []
           : await ctx.db
               .select({
-                userId: profiles.userId,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                userId: participantProfiles.userId,
+                displayName: participantProfiles.displayName,
+                avatarUrl: participantProfiles.avatarUrl,
               })
-              .from(profiles)
-              .where(inArray(profiles.userId, settlementUserIds));
+              .from(participantProfiles)
+              .where(inArray(participantProfiles.userId, settlementUserIds));
       const settlementProfilesById = new Map(
         settlementProfiles.map((profile) => [profile.userId, profile]),
       );
@@ -754,12 +789,12 @@ export const groupsRouter = router({
                   expenseId: expensePayments.expenseId,
                   userId: expensePayments.userId,
                   sourceAmountMinor: expensePayments.sourceAmountMinor,
-                  displayName: profiles.displayName,
+                  displayName: participantProfiles.displayName,
                 })
                 .from(expensePayments)
                 .innerJoin(
-                  profiles,
-                  eq(profiles.userId, expensePayments.userId),
+                  participantProfiles,
+                  eq(participantProfiles.userId, expensePayments.userId),
                 )
                 .where(inArray(expensePayments.expenseId, activityIds)),
               ctx.db
@@ -776,12 +811,12 @@ export const groupsRouter = router({
                 ),
               ctx.db
                 .select({
-                  userId: profiles.userId,
-                  displayName: profiles.displayName,
+                  userId: participantProfiles.userId,
+                  displayName: participantProfiles.displayName,
                 })
-                .from(profiles)
+                .from(participantProfiles)
                 .where(
-                  inArray(profiles.userId, [
+                  inArray(participantProfiles.userId, [
                     ...new Set(activity.map((expense) => expense.payerId)),
                   ]),
                 ),
@@ -825,6 +860,7 @@ export const groupsRouter = router({
           displayName: member.displayName,
           avatarUrl: member.avatarUrl,
           isViewer: member.userId === ctx.session.user.id,
+          isPlaceholder: membersById.get(member.userId)?.isPlaceholder ?? false,
           owes: money(group.currency, member.owesMinor),
           lent: money(group.currency, member.lentMinor),
           relationships: member.relationships.map((relationship) => ({
@@ -909,6 +945,7 @@ export const groupsRouter = router({
             createdAt: settlement.createdAt,
             version: settlement.version,
             notes: settlement.notes,
+            internalAfterMerge: settlement.internalAfterMerge,
             amount: money(
               settlement.sourceCurrency as CurrencyCode,
               settlement.sourceAmountMinor,
@@ -930,6 +967,7 @@ export const groupsRouter = router({
       return {
         group,
         notificationsEnabled: notificationPreference?.enabled ?? true,
+        hasMergeHistory: completedMerges.length > 0,
         members,
         memberBalances,
         balanceMembers,
@@ -1047,7 +1085,49 @@ export const groupsRouter = router({
         )
         .returning();
       if (!updated) throw new TRPCError({ code: "CONFLICT" });
+      if (current.simplifyDebts !== updated.simplifyDebts) {
+        await reopenPlaceholdersWithBalances(ctx.db, input.groupId);
+      }
       return updated;
+    }),
+
+  createPlaceholder: groupWriteProcedure
+    .input(z.object({ groupId: z.uuid(), clientMutationId: z.uuid(), displayName: placeholderNameSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const groupId = await requirePlaceholderGroup(ctx.db, input.groupId, ctx.session.user.id);
+      const userId = `placeholder:${input.clientMutationId.toLowerCase()}`;
+      const [created] = await ctx.db.insert(financialParticipants)
+        .values({ id: userId, groupId, displayName: input.displayName })
+        .onConflictDoNothing()
+        .returning({ id: financialParticipants.id });
+      if (created) {
+        await ctx.db.insert(groupMembers).values({ groupId, userId });
+      } else {
+        const [existing] = await ctx.db.select({ id: financialParticipants.id })
+          .from(financialParticipants)
+          .where(and(eq(financialParticipants.id, userId), eq(financialParticipants.groupId, groupId)));
+        if (!existing) throw new TRPCError({ code: "CONFLICT" });
+        await requireActiveGroupMember(ctx.db, groupId, userId);
+      }
+      return { userId };
+    }),
+
+  renamePlaceholder: groupWriteProcedure
+    .input(z.object({ groupId: z.uuid(), userId: z.string(), displayName: placeholderNameSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const groupId = await requirePlaceholderGroup(ctx.db, input.groupId, ctx.session.user.id);
+      const [renamed] = await ctx.db.update(financialParticipants)
+        .set({ displayName: input.displayName })
+        .where(and(
+          eq(financialParticipants.groupId, groupId),
+          eq(financialParticipants.id, input.userId),
+          inArray(financialParticipants.id, ctx.db.select({ id: groupMembers.userId })
+            .from(groupMembers)
+            .where(and(eq(groupMembers.groupId, groupId), isNull(groupMembers.removedAt)))),
+        ))
+        .returning({ userId: financialParticipants.id, displayName: financialParticipants.displayName });
+      if (!renamed) throw new TRPCError({ code: "NOT_FOUND", message: "Placeholder not found" });
+      return renamed;
     }),
 
   removeMember: groupWriteProcedure

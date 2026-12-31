@@ -14,6 +14,7 @@ import {
   isNull,
   ledgerEntries,
   ledgerValuations,
+  participantProfiles,
   profiles,
   pushInstallations,
   rateSnapshots,
@@ -127,8 +128,8 @@ async function prepareExpense(
     const memberRows = await ctx.db
       .select({
         group: groups,
-        displayName: profiles.displayName,
-        homeCurrency: profiles.homeCurrency,
+        displayName: participantProfiles.displayName,
+        homeCurrency: participantProfiles.homeCurrency,
         userId: groupMembers.userId,
         notificationsEnabled: profiles.notificationsEnabled,
         notificationOnlyWhenInvolved: profiles.notificationOnlyWhenInvolved,
@@ -138,7 +139,8 @@ async function prepareExpense(
       })
       .from(groupMembers)
       .innerJoin(groups, eq(groups.id, groupMembers.groupId))
-      .innerJoin(profiles, eq(profiles.userId, groupMembers.userId))
+      .innerJoin(participantProfiles, eq(participantProfiles.userId, groupMembers.userId))
+      .leftJoin(profiles, eq(profiles.userId, groupMembers.userId))
       .leftJoin(
         groupNotificationPreferences,
         and(
@@ -200,8 +202,8 @@ async function prepareExpense(
               id: row.installationId,
               userId: row.userId,
               notificationOnlyWhenInvolved:
-                row.notificationOnlyWhenInvolved,
-              summarizeNotificationBursts: row.summarizeNotificationBursts,
+                row.notificationOnlyWhenInvolved ?? false,
+              summarizeNotificationBursts: row.summarizeNotificationBursts ?? false,
             },
           ]
         : [],
@@ -438,33 +440,33 @@ export const expensesRouter = router({
             .select({
               userId: expenseSplits.userId,
               sourceAmountMinor: expenseSplits.sourceAmountMinor,
-              displayName: profiles.displayName,
-              avatarUrl: profiles.avatarUrl,
-              homeCurrency: profiles.homeCurrency,
+              displayName: participantProfiles.displayName,
+              avatarUrl: participantProfiles.avatarUrl,
+              homeCurrency: participantProfiles.homeCurrency,
             })
             .from(expenseSplits)
-            .innerJoin(profiles, eq(profiles.userId, expenseSplits.userId))
+            .innerJoin(participantProfiles, eq(participantProfiles.userId, expenseSplits.userId))
             .where(eq(expenseSplits.expenseId, expense.id)),
           ctx.db
             .select({
-              userId: profiles.userId,
-              displayName: profiles.displayName,
-              avatarUrl: profiles.avatarUrl,
-              homeCurrency: profiles.homeCurrency,
+              userId: participantProfiles.userId,
+              displayName: participantProfiles.displayName,
+              avatarUrl: participantProfiles.avatarUrl,
+              homeCurrency: participantProfiles.homeCurrency,
             })
-            .from(profiles)
-            .where(eq(profiles.userId, expense.payerId))
+            .from(participantProfiles)
+            .where(eq(participantProfiles.userId, expense.payerId))
             .limit(1),
           ctx.db
             .select({
               userId: expensePayments.userId,
               sourceAmountMinor: expensePayments.sourceAmountMinor,
-              displayName: profiles.displayName,
-              avatarUrl: profiles.avatarUrl,
-              homeCurrency: profiles.homeCurrency,
+              displayName: participantProfiles.displayName,
+              avatarUrl: participantProfiles.avatarUrl,
+              homeCurrency: participantProfiles.homeCurrency,
             })
             .from(expensePayments)
-            .innerJoin(profiles, eq(profiles.userId, expensePayments.userId))
+            .innerJoin(participantProfiles, eq(participantProfiles.userId, expensePayments.userId))
             .where(eq(expensePayments.expenseId, expense.id)),
           ctx.db
             .select()
