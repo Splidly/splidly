@@ -132,6 +132,28 @@ export function avatarColorsFor(
   };
 }
 
+export function avatarAppearance(
+  name: string,
+  variant: "person" | "group",
+  key: string | undefined,
+  scheme: AvatarColorScheme,
+) {
+  if (variant === "person" && key?.startsWith("placeholder:")) {
+    return {
+      initials: "?",
+      colors: scheme === "dark"
+        ? { background: "#2B343B", foreground: "#AABAC6" }
+        : { background: "#E7EDF2", foreground: "#526675" },
+    };
+  }
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0]?.toUpperCase()).join("") || "?";
+  return {
+    initials,
+    colors: avatarColorsFor(`${variant}:${key ?? name.trim().toLowerCase()}`, scheme),
+  };
+}
+
 export function semanticIconColorsFor(
   key: string,
   scheme: AvatarColorScheme,

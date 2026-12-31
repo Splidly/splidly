@@ -141,14 +141,14 @@ export default function GroupDetailScreen() {
             deletionDisabled: deletion.isPending,
           }
         : {
-            onDelete: () => settlementDeletion.confirmDelete(item.record),
+            ...(!item.record.internalAfterMerge ? { onDelete: () => settlementDeletion.confirmDelete(item.record) } : {}),
             deleteLabel: "Delete payment",
             deletionDisabled: settlementDeletion.isPending,
             ...(process.env.EXPO_OS === "ios" && {
               preview: settlementPreview(item.record, group.name),
               onPress: () => openActivity({ pathname: "/settlement/[id]", params: { id: item.record.id } }),
               onPreviewOpen: () => openActivity({ pathname: "/settlement/[id]", params: { id: item.record.id } }),
-              previewActions: settlementPreviewActions(item.record,
+              previewActions: item.record.internalAfterMerge ? [] : settlementPreviewActions(item.record,
                 { type: "group", groupId: group.id }, group.currency as CurrencyCode, openActivity,
                 () => settlementDeletion.confirmDelete(item.record), settlementDeletion.isPending),
             }),
