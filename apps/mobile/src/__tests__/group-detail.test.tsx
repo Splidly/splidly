@@ -5,14 +5,25 @@ import GroupDetailScreen from "../app/(tabs)/groups/[id]";
 
 const mockConfirmSettlementDelete = jest.fn(async () => true);
 
+jest.mock("@expo/ui/jetpack-compose", () => {
+  const actual = jest.requireActual("@expo/ui/jetpack-compose");
+  const { View } = require("react-native") as typeof import("react-native");
+  return { ...actual, Host: ({ children }: { children: React.ReactNode }) => <View>{children}</View> };
+});
+
 jest.mock("expo-router", () => {
   const React = require("react") as typeof import("react");
-  const Screen = ({ options }: { options?: { title?: string } }) => {
+  const Screen = ({ options }: { options?: { title?: string; headerRight?: () => React.ReactNode } }) => {
     const { Text } = require("react-native") as typeof import("react-native");
-    return <Text testID="group-navigation-title">{options?.title ?? ""}</Text>;
+    return (
+      <>
+        <Text testID="group-navigation-title">{options?.title ?? ""}</Text>
+        {options?.headerRight?.()}
+      </>
+    );
   };
   const Toolbar = ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
+    <>{process.env.EXPO_OS === "ios" ? children : null}</>
   );
   Toolbar.Button = ({
     accessibilityLabel,
@@ -34,6 +45,7 @@ jest.mock("expo-router", () => {
       push: jest.fn(),
     },
     useLocalSearchParams: () => ({ id: "group-1" }),
+    useFocusEffect: jest.fn(),
     Stack: {
       Screen,
       Toolbar,
@@ -159,6 +171,7 @@ jest.mock("../lib/trpc", () => ({
           },
           error: null,
           isPending: false,
+          isRefetching: false,
         })),
       },
     },
@@ -180,6 +193,27 @@ describe("GroupDetailScreen actions", () => {
   beforeEach(() => {
     mockPush.mockClear();
     mockDetailQuery.mockClear();
+  });
+
+  it("keeps the header actions mounted while the group data loads", async () => {
+    mockDetailQuery.mockReturnValueOnce({ isPending: true });
+    const content = () => (
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+        <GroupDetailScreen />
+      </SafeAreaInsetsContext.Provider>
+    );
+    const view = await render(content());
+    const settings = view.getByLabelText("Group settings");
+    const statistics = view.getByLabelText("Group statistics");
+
+    await fireEvent.press(settings);
+    if (process.env.EXPO_OS === "android") await fireEvent.press(settings);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith("/groups/group-1/settings");
+
+    await view.rerender(content());
+    expect(view.getByLabelText("Lisbon settings")).toBe(settings);
+    expect(view.getByLabelText("Lisbon statistics")).toBe(statistics);
   });
 
   it("opens an expense only once on rapid repeated taps", async () => {
