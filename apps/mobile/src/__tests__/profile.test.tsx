@@ -311,10 +311,10 @@ describe("ProfileScreen account deletion", () => {
     const list = view.getByTestId("native-activity-list");
     expect(list.props.plain).toBe(false);
     expect(list.props.sections.slice(1).map((section: { headerTitle: string }) => section.headerTitle)).toEqual([
-      "", "Preferences", "Legal & support", "Account",
+      "", "Preferences", "Help", "Legal & support", "Account",
     ]);
     expect(list.props.sections.slice(1).map((section: { key: string; rows: unknown[] }) => [section.key, section.rows.length])).toEqual([
-      ["profile", 1], ["Preferences", 2], ["Legal & support", 4], ["Account", 2],
+      ["profile", 1], ["Preferences", 2], ["Help", 1], ["Legal & support", 4], ["Account", 2],
     ]);
     for (const section of list.props.sections.slice(1)) {
       for (const row of section.rows) {
@@ -346,6 +346,16 @@ describe("ProfileScreen account deletion", () => {
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith("/profile/edit");
     expect(mockUpdateProfile).not.toHaveBeenCalled();
+  });
+
+  it("opens the quick guide only once on repeated presses", async () => {
+    const view = await renderProfile();
+    const { router } = jest.requireMock("expo-router") as { router: { push: jest.Mock } };
+    router.push.mockClear();
+    await pressProfile(view, "profile-setting-guide");
+    await pressProfile(view, "profile-setting-guide");
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/guide");
   });
 
   it("changes only the home currency through the shared currency picker", async () => {

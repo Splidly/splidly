@@ -1,4 +1,5 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { AppState, StyleSheet } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import OnboardingScreen from "../app/onboarding";
@@ -55,10 +56,10 @@ jest.mock("../lib/trpc", () => ({
         }),
       },
       update: {
-        useMutation: () => ({
+        useMutation: (options: { onSuccess: () => Promise<void> }) => ({
           error: null,
           isPending: false,
-          mutate: jest.fn(),
+          mutate: () => void options.onSuccess(),
         }),
       },
       deleteAccount: {
@@ -131,6 +132,17 @@ describe("OnboardingScreen", () => {
       "Jordan Lee",
     );
     expect(view.getByLabelText("Display name").props.autoFocus).toBeUndefined();
+  });
+
+  it("opens the short introduction after saving the new profile", async () => {
+    mockProfileData.displayName = "Jordan Lee";
+    const view = await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+        <OnboardingScreen />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    await fireEvent.press(view.getByText("Continue"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/welcome"));
   });
 
   it("does not cancel account setup when the app changes state", async () => {

@@ -15,7 +15,6 @@ import {
 import { CurrencyField } from "../components/currency-field";
 import { authClient } from "../lib/auth-client";
 import { isSupportedCurrency } from "../lib/currencies";
-import { pendingInvite } from "../lib/pending-invite";
 import { api } from "../lib/trpc";
 import { spacing, useTheme } from "../theme";
 
@@ -46,10 +45,9 @@ export default function OnboardingScreen() {
     async onSuccess() {
       completed.current = true;
       await utils.profile.me.invalidate();
-      const token = await pendingInvite.get();
       requestAnimationFrame(() => {
         router.dismissAll();
-        router.replace(token ? `/invite/${token}` : "/(tabs)/friends");
+        router.replace("/welcome");
       });
     },
   });

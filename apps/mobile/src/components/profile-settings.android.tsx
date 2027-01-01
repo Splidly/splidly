@@ -6,6 +6,7 @@ import { useTheme } from "../theme";
 import { Avatar, RowDivider } from "./ui";
 
 const icons = {
+  guide: Icon.select({ ios: "book.closed", android: import("@expo/material-symbols/menu_book.xml") }),
   edit: Icon.select({ ios: "pencil", android: import("@expo/material-symbols/edit.xml") }),
   currency: Icon.select({ ios: "dollarsign.arrow.circlepath", android: import("@expo/material-symbols/currency_exchange.xml") }),
   notifications: Icon.select({ ios: "bell.badge", android: import("@expo/material-symbols/notifications.xml") }),
