@@ -97,7 +97,7 @@ export const guideSections = [
         ),
         screenshot(
           { image: require("../../assets/guide/ios/statistics-members.png"), crop: { x: 0, y: 425, width: 1206, height: 575 }, highlight: { x: 181, y: 756, width: 936, height: 230 } },
-          "Compare Paid and Share", "Under Spending by member, Paid is what someone paid up front. Share is the portion assigned to them. Alex paid €340 and their share was €372. Tap Paid or Share to see the matching expenses.", "Spending by member", androidGuideScreenshots.statisticsMembers,
+          "Compare Paid and Share", "Under Spending by member, Paid is what someone paid up front. Share is the portion assigned to them. Alex paid 340 € and their share was 372 €. Tap Paid or Share to see the matching expenses.", "Spending by member", androidGuideScreenshots.statisticsMembers,
         ),
       ] },
     ],

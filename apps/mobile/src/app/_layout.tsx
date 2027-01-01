@@ -42,7 +42,7 @@ function Navigation() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="welcome" options={{ title: "Welcome to Splidly", headerBackVisible: false }} />
-        <Stack.Screen name="guide" options={{ title: "Step-by-step guide" }} />
+        <Stack.Screen name="guide" options={{ title: "How to use Splidly" }} />
         <Stack.Screen name="guide/[topic]" />
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen

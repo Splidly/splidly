@@ -42,7 +42,6 @@ export const androidGuideScreenshots = {
   statisticsChart: capture(statisticsOverviewImage, 1118, 1920, { x: 29, y: 1272, width: 1027, height: 634 }),
   statisticsMembers: capture(statisticsMembersImage, 226, 758, { x: 182, y: 552, width: 826, height: 192 }),
   profile: capture(profileImage, 48, 576, { x: 34, y: 211, width: 1018, height: 355 }),
-  profileGuide: capture(profileImage, 1238, 1560, { x: 34, y: 1344, width: 1018, height: 197 }),
   profileEdit: capture(profileEditImage, 58, 878, { x: 854, y: 67, width: 192, height: 163 }),
   profileCurrency: capture(profileImage, 595, 1109, { x: 38, y: 696, width: 1008, height: 197 }),
   profileNotifications: capture(profileImage, 595, 1109, { x: 38, y: 883, width: 1008, height: 197 }),

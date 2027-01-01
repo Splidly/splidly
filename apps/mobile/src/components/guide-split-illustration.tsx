@@ -13,10 +13,10 @@ type Palette = {
 };
 
 const examples = {
-  equal: { amounts: ["€5", "€5"], labels: ["Alex", "Sam"], weights: [1, 1] },
-  exact: { amounts: ["€8", "€2"], labels: ["Alex", "Sam"] },
-  percentage: { amounts: ["€7", "€3"], labels: ["Alex · 70%", "Sam · 30%"], weights: [70, 30] },
-  shares: { amounts: ["€6", "€4"], labels: ["Alex · 3 shares", "Sam · 2 shares"] },
+  equal: { amounts: ["5 €", "5 €"], labels: ["Alex", "Sam"], weights: [1, 1] },
+  exact: { amounts: ["8 €", "2 €"], labels: ["Alex", "Sam"] },
+  percentage: { amounts: ["7 €", "3 €"], labels: ["Alex · 70%", "Sam · 30%"], weights: [70, 30] },
+  shares: { amounts: ["6 €", "4 €"], labels: ["Alex · 3 shares", "Sam · 2 shares"] },
 } as const;
 
 const itemizedExample = [
@@ -31,7 +31,7 @@ const itemizedRows = itemizedExample.map((item) => ({
 }));
 
 function exampleEuros(minor: bigint | string) {
-  return `€${Number(minor) / 100}`;
+  return `${Number(minor) / 100} €`;
 }
 
 function ItemizedExample({ palette }: { palette: Palette }) {
@@ -79,7 +79,7 @@ export function GuideSplitIllustration({ mode, palette }: { mode: SplitIllustrat
     <View style={[styles.card, { backgroundColor: palette.caption }]} testID={`guide-split-example-${mode}`}>
       <View style={styles.row}>
         <GuideText compact style={[styles.label, { color: palette.muted }]}>Total</GuideText>
-        <GuideText compact style={[styles.total, { color: palette.text }]}>€10</GuideText>
+        <GuideText compact style={[styles.total, { color: palette.text }]}>10 €</GuideText>
       </View>
       {"weights" in example ? (
         <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
