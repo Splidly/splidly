@@ -185,6 +185,9 @@ export default function ProfileScreen() {
         />
       </ProfileSection>
       {update.error ? <ErrorState message={update.error.message} /> : null}
+      <ProfileSection title="Help">
+        <ProfileSettingRow title="How to use Splidly" subtitle="Groups, expenses, statistics and settings" icon="guide" disabled={accountBusy} onPress={() => push("/guide")} />
+      </ProfileSection>
       <ProfileSection title="Legal & support">
         <ProfileSettingRow title="Terms of Service" icon="terms" onPress={() => void Linking.openURL(`${APP_URL}/terms`)} />
         <ProfileSettingRow title="Privacy policy" icon="privacy" divider onPress={() => void Linking.openURL(`${APP_URL}/privacy`)} />

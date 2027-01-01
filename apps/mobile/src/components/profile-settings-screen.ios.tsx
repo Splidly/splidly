@@ -7,6 +7,7 @@ import { useAvatarFile } from "./activity-avatar.ios";
 import { Screen } from "./ui";
 
 const symbols = {
+  guide: "book.closed",
   currency: "dollarsign.arrow.circlepath",
   notifications: "bell.badge",
   terms: "doc.text",

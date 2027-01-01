@@ -16,6 +16,7 @@ import {
   useKeyboardFocusScroll,
 } from "./ui";
 import { SERVER_UNAVAILABLE_MESSAGE } from "../lib/network";
+import { spacing } from "../theme";
 
 it("keeps section headings and footers non-selectable on sheet surfaces", async () => {
   const view = await render(
@@ -466,6 +467,32 @@ describe("Screen", () => {
       overflowingScrollView?.props.contentContainerStyle,
     );
     expect(overflowingStyle.paddingBottom).toBe(104);
+  });
+
+  it("puts a fixed footer outside the scroll view and counts its safe area only once", async () => {
+    const view = await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 20, left: 0 }}>
+        <Screen fixedFooter={<Text selectable={false}>Weiter</Text>}>
+          <Text selectable={false}>Slide content</Text>
+        </Screen>
+      </SafeAreaInsetsContext.Provider>,
+    );
+    const findScrollView = () => view.container.queryAll(
+      (node) => node.props.contentInsetAdjustmentBehavior === "automatic",
+    )[0]!;
+    expect(findScrollView().queryAll((node) => node.props.children === "Weiter")).toHaveLength(0);
+    const footer = view.getByTestId("screen-fixed-footer");
+    expect(footer.queryAll((node) => node.props.children === "Weiter").length).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(footer.props.style).paddingBottom).toBe(20);
+
+    await fireEvent(findScrollView(), "layout", { nativeEvent: { layout: { height: 600 } } });
+    await fireEvent(findScrollView(), "contentSizeChange", 400, 600);
+    const contentStyle = () => StyleSheet.flatten(findScrollView().props.contentContainerStyle);
+    expect(contentStyle().minHeight).toBe(600);
+    expect(contentStyle().paddingBottom).toBeUndefined();
+
+    await fireEvent(findScrollView(), "contentSizeChange", 400, 700);
+    expect(contentStyle().paddingBottom).toBe(spacing.md);
   });
 
   it("adds temporary focus clearance without changing the resting viewport fill", async () => {

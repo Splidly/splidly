@@ -574,7 +574,7 @@ export function ExpenseEditor({
     (context?.type === "friend" && friend.isPending);
   if ((sourceExpenseId && detail.isPending) || contextPending) {
     return (
-      <Screen underlapsHeader={false}>
+      <Screen>
         <LoadingState />
       </Screen>
     );
@@ -583,7 +583,7 @@ export function ExpenseEditor({
     detail.error ?? profile.error ?? group.error ?? friend.error;
   if (!context || loadingError) {
     return (
-      <Screen underlapsHeader={false}>
+      <Screen>
         <ErrorState
           message={loadingError?.message ?? "Expense not found"}
           onRetry={() => {
@@ -747,7 +747,6 @@ export function ExpenseEditor({
         scrollViewRef={screenRef}
         onScroll={onBottomScroll}
         transientBottomClearance={keyboardClearance}
-        underlapsHeader={false}
         formSheetBottomClearance
         bottomOverlay={
           process.env.EXPO_OS === "android" ? undefined :

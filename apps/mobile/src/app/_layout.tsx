@@ -10,6 +10,7 @@ import { Platform, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   expenseDetailSheetOptions,
+  expenseEditorSheetOptions,
   formSheetOptions,
   nativeHeaderOptions,
 } from "../lib/navigation";
@@ -40,6 +41,9 @@ function Navigation() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ title: "Welcome to Splidly", headerBackVisible: false }} />
+        <Stack.Screen name="guide" options={{ title: "How to use Splidly" }} />
+        <Stack.Screen name="guide/[topic]" />
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen
           name="onboarding"
@@ -59,7 +63,7 @@ function Navigation() {
           name="expense/new"
           options={{
             title: "New Expense",
-            ...formSheetOptions(theme.background),
+            ...expenseEditorSheetOptions(theme.background),
           }}
         />
         <Stack.Screen
@@ -73,7 +77,7 @@ function Navigation() {
           name="expense/[id]/edit"
           options={{
             title: "Edit Expense",
-            ...formSheetOptions(theme.background),
+            ...expenseEditorSheetOptions(theme.background),
           }}
         />
         <Stack.Screen

@@ -1,6 +1,7 @@
 import {
   androidFormHidesTabBar,
   expenseDetailSheetOptions,
+  expenseEditorSheetOptions,
   formSheetOptions,
   inlineLargeTitleOptions,
   nativeHeaderOptions,
@@ -23,6 +24,15 @@ describe("androidFormHidesTabBar", () => {
     ["expense", "new"],
   ])("keeps ordinary collection and detail navigation visible: %s", (...route) => {
     expect(androidFormHidesTabBar(route)).toBe(false);
+  });
+});
+
+describe("expenseEditorSheetOptions", () => {
+  it("keeps the editor header background while allowing the iOS ScrollView to handle the top inset", () => {
+    expect(expenseEditorSheetOptions("#1c1c1e")).toEqual({
+      ...formSheetOptions("#1c1c1e"),
+      headerTransparent: process.env.EXPO_OS === "ios",
+    });
   });
 });
 

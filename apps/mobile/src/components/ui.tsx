@@ -52,12 +52,14 @@ import { AppIcon } from "./app-icon";
 
 function useScrollViewportFill({
   accountForTopInset = false,
+  accountForBottomInset = true,
   underlapsHeader = false,
   reservedBottomHeight = 0,
   transientBottomClearance = 0,
   includeBottomInsetWhenOverflowing = false,
 }: {
   accountForTopInset?: boolean;
+  accountForBottomInset?: boolean;
   underlapsHeader?: boolean;
   reservedBottomHeight?: number;
   transientBottomClearance?: number;
@@ -74,7 +76,7 @@ function useScrollViewportFill({
   const fillHeight = Math.max(
     0,
     viewportHeight -
-      insets.bottom -
+      (accountForBottomInset ? insets.bottom : 0) -
       (underlapsHeader && process.env.EXPO_OS === "ios"
         ? headerHeight
         : accountForTopInset
@@ -261,6 +263,7 @@ export function Screen({
   transientBottomClearance = 0,
   bottomOverlay,
   bottomOverlayHeight = 62,
+  fixedFooter,
   formSheetBottomClearance = false,
   refreshing,
   onRefresh,
@@ -277,6 +280,7 @@ export function Screen({
   transientBottomClearance?: number;
   bottomOverlay?: ReactNode;
   bottomOverlayHeight?: number;
+  fixedFooter?: ReactNode;
   formSheetBottomClearance?: boolean;
   refreshing?: boolean;
   onRefresh?: () => Promise<unknown> | void;
@@ -291,6 +295,11 @@ export function Screen({
       : null;
   const insets = useSafeAreaInsets();
   const keyboardBottomClearance = useKeyboardBottomClearance();
+  const footer = fixedFooter ? (
+    <View testID="screen-fixed-footer" style={{ paddingHorizontal: spacing.md, paddingBottom: insets.bottom }}>
+      <View style={tabletContentStyle}>{fixedFooter}</View>
+    </View>
+  ) : null;
   const backgroundColor =
     background === "groupedSheet"
       ? theme.groupedSheet
@@ -299,6 +308,8 @@ export function Screen({
         : theme.background;
   const { fillStyle, onLayout, onContentSizeChange } = useScrollViewportFill({
     accountForTopInset,
+    // The footer owns the bottom safe area and already reduces the measured viewport.
+    accountForBottomInset: !fixedFooter,
     underlapsHeader:
       underlapsHeader ?? (background === "default" && !accountForTopInset),
     reservedBottomHeight: bottomOverlay ? bottomOverlayHeight : 0,
@@ -357,6 +368,7 @@ export function Screen({
         >
           {children}
         </View>
+        {footer}
         {bottomOverlay ? (
           <ScreenBottomOverlay height={bottomOverlayHeight}>
             {bottomOverlay}
@@ -395,6 +407,7 @@ export function Screen({
       >
         {children}
       </ScrollView>
+      {footer}
       {bottomOverlay ? (
         <ScreenBottomOverlay height={bottomOverlayHeight}>
           {bottomOverlay}
