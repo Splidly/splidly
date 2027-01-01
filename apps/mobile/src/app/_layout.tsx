@@ -10,6 +10,7 @@ import { Platform, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   expenseDetailSheetOptions,
+  expenseEditorSheetOptions,
   formSheetOptions,
   nativeHeaderOptions,
 } from "../lib/navigation";
@@ -62,7 +63,7 @@ function Navigation() {
           name="expense/new"
           options={{
             title: "New Expense",
-            ...formSheetOptions(theme.background),
+            ...expenseEditorSheetOptions(theme.background),
           }}
         />
         <Stack.Screen
@@ -76,7 +77,7 @@ function Navigation() {
           name="expense/[id]/edit"
           options={{
             title: "Edit Expense",
-            ...formSheetOptions(theme.background),
+            ...expenseEditorSheetOptions(theme.background),
           }}
         />
         <Stack.Screen

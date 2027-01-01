@@ -39,6 +39,14 @@ export function formSheetOptions(backgroundColor: ColorValue) {
   } as const;
 }
 
+export function expenseEditorSheetOptions(backgroundColor: ColorValue) {
+  return {
+    ...formSheetOptions(backgroundColor),
+    // Let the first-child ScrollView handle the native top inset on iOS.
+    headerTransparent: process.env.EXPO_OS === "ios",
+  };
+}
+
 export function expenseDetailSheetOptions(backgroundColor: ColorValue) {
   return {
     ...formSheetOptions(backgroundColor),

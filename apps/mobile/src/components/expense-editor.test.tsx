@@ -374,7 +374,7 @@ describe("ExpenseEditor", () => {
     expect(
       StyleSheet.flatten(resizedScrollView?.props.contentContainerStyle)
         .minHeight,
-    ).toBe(780);
+    ).toBe(684);
 
     if (!resizedScrollView) throw new Error("Expense ScrollView was not resized");
     await fireEvent(resizedScrollView, "contentSizeChange", 400, 1_000);
