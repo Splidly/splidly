@@ -1,9 +1,8 @@
 import { Stack, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo, BackHandler, Pressable, StyleSheet, Text,
-  useColorScheme, useWindowDimensions, View,
-
+  AccessibilityInfo, BackHandler, Pressable, ScrollView, StyleSheet, Text,
+  useColorScheme, View,
 } from "react-native";
 import { expenseGuideSteps, type ExpenseGuideStep } from "../lib/expense-guide";
 import { useNavigationPressGuard } from "../lib/use-navigation-press-guard";
@@ -34,18 +33,28 @@ const slideSideInset = 6;
 function GuideSlide({ slide, index, width, palette }: {
   slide: ExpenseGuideStep; index: number; width: number; palette: typeof lightPalette;
 }) {
-  const { fontScale } = useWindowDimensions();
   const isAndroid = process.env.EXPO_OS === "android";
   const screenshot = isAndroid ? slide.androidScreenshot
     : process.env.EXPO_OS === "ios" && slide.image !== undefined ? slide : undefined;
+  // The pager sits between the native header and the footer, outside their insets.
   return (
-    <>
-      <View style={[styles.visual, { backgroundColor: palette.visuals[index % palette.visuals.length], minHeight: 330 + Math.max(0, fontScale - 1) * 70 }]}>
+    <ScrollView
+      style={styles.slideScroll}
+      contentInsetAdjustmentBehavior="never"
+      nestedScrollEnabled
+      directionalLockEnabled
+      alwaysBounceVertical={false}
+      bounces
+      overScrollMode="auto"
+      showsVerticalScrollIndicator
+      testID="guide-slide-scroll"
+    >
+      <View testID="guide-slide-visual" style={[styles.visual, { backgroundColor: palette.visuals[index % palette.visuals.length] }]}>
         <View style={[styles.number, { backgroundColor: palette.caption }]}>
           <GuideText compact style={[styles.numberText, { color: palette.captionText }]}>{index + 1}</GuideText>
         </View>
         {screenshot ? (
-          <View style={[styles.imageFrame, { width: Math.max(0, Math.min(width - 48, 240 * screenshot.crop.width / screenshot.crop.height)) }]}>
+          <View style={[styles.imageFrame, { width: Math.max(0, Math.min(width - 48, 230 * screenshot.crop.width / screenshot.crop.height)) }]}>
             <GuideScreenshot step={{ ...screenshot, title: slide.title }} />
           </View>
         ) : slide.example ? (
@@ -73,11 +82,11 @@ function GuideSlide({ slide, index, width, palette }: {
           <GuideText compact style={[styles.captionText, { color: palette.captionText }]}>{isAndroid ? slide.androidCaption ?? slide.caption : slide.caption}</GuideText>
         </View>
       </View>
-      <View style={styles.copy}>
+      <View testID="guide-slide-copy" style={styles.copy}>
         <GuideText accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{slide.title}</GuideText>
         <GuideText style={[styles.body, { color: palette.muted }]}>{isAndroid ? slide.androidInstruction ?? slide.instruction : slide.instruction}</GuideText>
       </View>
-    </>
+    </ScrollView>
   );
 }
 
@@ -86,7 +95,7 @@ export function WelcomeGuide({ onComplete, replay = false, steps = expenseGuideS
 }) {
   const palette = useColorScheme() === "dark" ? darkPalette : lightPalette;
   const pager = useRef<PagerViewRef | null>(null);
-  const [width, setWidth] = useState(0);
+  const [{ width, height }, setViewport] = useState({ width: 0, height: 0 });
   const previousWidth = useRef(0);
   const [step, setStep] = useState(0);
   const stepRef = useRef(0);
@@ -104,7 +113,7 @@ export function WelcomeGuide({ onComplete, replay = false, steps = expenseGuideS
     return () => { active = false; listener.remove(); };
   }, []);
 
-  // Keep the horizontal page aligned on rotation. Vertical scrolling stays owned by Screen.
+  // Keep the horizontal page aligned when the guide changes width.
   useEffect(() => {
     if (previousWidth.current && previousWidth.current !== width) {
       pager.current?.setPageWithoutAnimation(stepRef.current);
@@ -209,17 +218,21 @@ export function WelcomeGuide({ onComplete, replay = false, steps = expenseGuideS
     <>
       <Screen
         background="sheet"
+        scroll={false}
         contentContainerStyle={[styles.content, { backgroundColor: palette.background }]}
         fixedFooter={navigation}
       >
-        <View style={styles.pagerBleed} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} testID="guide-pager-container">
-          {width > 0 ? (
+        <View style={styles.pagerBleed} onLayout={({ nativeEvent }) => {
+          const { width, height } = nativeEvent.layout;
+          setViewport({ width, height });
+        }} testID="guide-pager-container">
+          {width > 0 && height > 0 ? (
             <PagerView ref={pager} width={width} scrollEnabled={!busy}
               onPageSelected={(page) => {
                 if (!completing.current) selectStep(Math.max(0, Math.min(steps.length - 1, page)));
               }}>
               {steps.map((slide, index) => (
-                <View key={slide.title} style={[styles.page, { width }]}
+                <View key={slide.title} style={[styles.page, { width, height }]}
                   accessibilityElementsHidden={index !== step}
                   importantForAccessibility={index === step ? "auto" : "no-hide-descendants"}>
                   <GuideSlide slide={slide} index={index} width={width - 2 * slideSideInset} palette={palette} />
@@ -261,23 +274,24 @@ export function WelcomeGuide({ onComplete, replay = false, steps = expenseGuideS
 const styles = StyleSheet.create({
   content: { paddingTop: 8, gap: 12 },
   // Extend the viewport by half the gap on each side so settled cards keep their outer alignment.
-  pagerBleed: { marginHorizontal: -slideSideInset },
+  pagerBleed: { flex: 1, marginHorizontal: -slideSideInset },
   page: { paddingHorizontal: slideSideInset },
+  slideScroll: { flex: 1 },
   brand: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 8 },
   brandText: { fontSize: 20, fontWeight: "700" },
-  visual: { borderRadius: 24, alignItems: "center", justifyContent: "center", paddingVertical: 24 },
-  number: { position: "absolute", top: 16, left: 16, minWidth: 28, minHeight: 28, borderRadius: 20, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
+  visual: { minHeight: 330, borderRadius: 24, alignItems: "center", justifyContent: "space-between", paddingVertical: 16, gap: 8 },
+  number: { alignSelf: "flex-start", marginLeft: 16, minWidth: 28, minHeight: 28, borderRadius: 20, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   numberText: { fontSize: 13, fontWeight: "600" },
   imageFrame: { borderRadius: 18, boxShadow: "0px 14px 28px rgba(52, 49, 75, 0.09)" },
-  illustrationFrame: { width: "100%", maxWidth: 420, paddingHorizontal: 24, paddingVertical: 28 },
+  illustrationFrame: { width: "100%", maxWidth: 420, paddingHorizontal: 24 },
   exampleCard: { borderRadius: 18, padding: 14, gap: 8 },
   exampleLabel: { fontSize: 13, fontWeight: "600" },
   exampleRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8, padding: 10, borderRadius: 10 },
   exampleText: { fontSize: 16, fontWeight: "600" },
   illustration: { fontSize: 36, fontWeight: "700", textAlign: "center" },
-  caption: { position: "absolute", bottom: 15, right: 16, borderRadius: 24, paddingVertical: 8, paddingHorizontal: 13, maxWidth: "85%" },
+  caption: { alignSelf: "flex-end", marginRight: 16, borderRadius: 24, paddingVertical: 8, paddingHorizontal: 13, maxWidth: "85%" },
   captionText: { fontSize: 12, fontWeight: "500" },
-  copy: { minHeight: 180, paddingTop: 27, paddingHorizontal: 10, paddingBottom: 8, gap: 12 },
+  copy: { paddingTop: 27, paddingHorizontal: 10, paddingBottom: 16, gap: 12 },
   title: { fontSize: 29, lineHeight: 33, letterSpacing: -0.9, fontWeight: "700" },
   body: { fontSize: 17, lineHeight: 26 },
   navigation: { paddingHorizontal: 10, paddingTop: 12 },

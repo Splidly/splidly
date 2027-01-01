@@ -60,7 +60,7 @@ async function fixture(complete = jest.fn(async () => {}), replay = false) {
   const view = await render(<SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 34, left: 0, right: 0 }}>
     <WelcomeGuide onComplete={complete} replay={replay} />
   </SafeAreaInsetsContext.Provider>);
-  await fireEvent(view.getByTestId("guide-pager-container"), "layout", { nativeEvent: { layout: { width: 358 } } });
+  await fireEvent(view.getByTestId("guide-pager-container"), "layout", { nativeEvent: { layout: { width: 358, height: 560 } } });
   return view;
 }
 
@@ -73,7 +73,7 @@ async function swipe(view: Rendered, index: number) {
   await act(async () => view.getByTestId("guide-pager").props.onPageSelected(index));
 }
 
-it("uses native horizontal paging inside the canonical vertical Screen", async () => {
+it("uses native horizontal paging with a single scroll surface for the whole slide", async () => {
   const view = await fixture();
   expect(view.getByTestId("guide-pager").props.width).toBe(358);
   expect(view.getByTestId("guide-pager").props.onPageSelected).toEqual(expect.any(Function));
@@ -87,13 +87,34 @@ it("uses native horizontal paging inside the canonical vertical Screen", async (
   }
   const close = view.getByRole("button", { name: "Close guide" });
   expect(view.getByTestId("guide-toolbar-right").queryAll((node) => node === close || node.props.accessibilityLabel === "Close guide").length).toBeGreaterThan(0);
-  const vertical = view.container.queryAll((node) => node.props.contentInsetAdjustmentBehavior === "automatic")[0]!;
-  expect(vertical.props.alwaysBounceVertical).toBe(true);
-  expect(vertical.props.bounces).toBe(true);
+  const vertical = view.getByTestId("guide-slide-scroll");
+  expect(vertical.queryAll((node) => node.props.testID === "guide-slide-visual").length).toBeGreaterThan(0);
+  expect(vertical.queryAll((node) => node.props.testID === "guide-slide-copy").length).toBeGreaterThan(0);
+  expect(view.getByTestId("screen-fixed-footer").queryAll((node) => node.props.testID === "guide-continue").length).toBeGreaterThan(0);
+  expect(vertical.props).toMatchObject({
+    contentInsetAdjustmentBehavior: "never",
+    nestedScrollEnabled: true,
+    directionalLockEnabled: true,
+    alwaysBounceVertical: false,
+    bounces: true,
+    overScrollMode: "auto",
+    showsVerticalScrollIndicator: true,
+  });
+  expect(vertical.props.scrollEnabled).not.toBe(false);
+  expect(vertical.props.contentOffset).toBeUndefined();
   expect(vertical.props.automaticallyAdjustKeyboardInsets).toBeUndefined();
-  expect(StyleSheet.flatten(vertical.props.contentContainerStyle).flexGrow).toBeUndefined();
   const texts = view.container.queryAll((node) => typeof node.type === "string" && typeof node.props.children === "string");
   for (const text of texts.filter((node) => node.type.includes("Text"))) expect(text.props.selectable).toBe(false);
+});
+
+it("keeps the artwork and text layout stable on short and narrow viewports", async () => {
+  const view = await fixture();
+  const visualStyle = view.getByTestId("guide-slide-visual").props.style;
+  const copyStyle = view.getByTestId("guide-slide-copy").props.style;
+  await fireEvent(view.getByTestId("guide-pager-container"), "layout", { nativeEvent: { layout: { width: 300, height: 290 } } });
+  expect(view.getByTestId("guide-slide-visual").props.style).toEqual(visualStyle);
+  expect(view.getByTestId("guide-slide-copy").props.style).toEqual(copyStyle);
+  expect(view.getByTestId("guide-slide-scroll").props.scrollEnabled).not.toBe(false);
 });
 
 it("keeps swiping, page dots and buttons in sync and saves completion only at the end", async () => {
@@ -149,7 +170,7 @@ it("retains the selected page after rotation and honors reduced motion", async (
 
   await next(view);
   expect(mockSetPageWithoutAnimation).toHaveBeenCalledWith(1);
-  await fireEvent(view.getByTestId("guide-pager-container"), "layout", { nativeEvent: { layout: { width: 640 } } });
+  await fireEvent(view.getByTestId("guide-pager-container"), "layout", { nativeEvent: { layout: { width: 640, height: 320 } } });
   expect(mockSetPageWithoutAnimation).toHaveBeenLastCalledWith(1);
   expect(profileNode(view, "guide-progress").props.text).toBe(`2 / ${expenseGuideSteps.length}`);
 });

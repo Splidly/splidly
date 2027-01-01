@@ -21,8 +21,6 @@ export default function GuidePager({ ref, width, children, scrollEnabled, onPage
     setPageWithoutAnimation: (page) => scroll.current?.scrollTo({ x: page * width, animated: false }),
   }), [width]);
 
-  // The parent Screen scrolls vertically. Let the horizontal pager take its
-  // height from the slides so an embedded native host cannot clip their text.
   return (
     <ScrollView
       ref={scroll}

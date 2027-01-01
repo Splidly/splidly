@@ -295,6 +295,11 @@ export function Screen({
       : null;
   const insets = useSafeAreaInsets();
   const keyboardBottomClearance = useKeyboardBottomClearance();
+  const footer = fixedFooter ? (
+    <View testID="screen-fixed-footer" style={{ paddingHorizontal: spacing.md, paddingBottom: insets.bottom }}>
+      <View style={tabletContentStyle}>{fixedFooter}</View>
+    </View>
+  ) : null;
   const backgroundColor =
     background === "groupedSheet"
       ? theme.groupedSheet
@@ -363,6 +368,7 @@ export function Screen({
         >
           {children}
         </View>
+        {footer}
         {bottomOverlay ? (
           <ScreenBottomOverlay height={bottomOverlayHeight}>
             {bottomOverlay}
@@ -401,11 +407,7 @@ export function Screen({
       >
         {children}
       </ScrollView>
-      {fixedFooter ? (
-        <View testID="screen-fixed-footer" style={{ paddingHorizontal: spacing.md, paddingBottom: insets.bottom }}>
-          <View style={tabletContentStyle}>{fixedFooter}</View>
-        </View>
-      ) : null}
+      {footer}
       {bottomOverlay ? (
         <ScreenBottomOverlay height={bottomOverlayHeight}>
           {bottomOverlay}
